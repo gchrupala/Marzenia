@@ -841,31 +841,11 @@ function iosInstallHelp() {
     h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Rozumiem'))));
 }
 
-// Offline support + updates (only when served over http/https).
+// Offline support; new versions install and reload by themselves (see sw.js).
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  let updateRequested = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (updateRequested) location.reload();
-  });
-
-  const offerUpdate = (worker) => {
-    if (!worker || !navigator.serviceWorker.controller || $('.update-bar')) return;
-    document.body.append(h('div', { class: 'update-bar', role: 'status' },
-      'Jest nowa wersja aplikacji',
-      h('button', {
-        type: 'button', class: 'btn btn-primary',
-        onclick: () => { updateRequested = true; worker.postMessage('skip-waiting'); },
-      }, 'Odśwież')));
-  };
-
   addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('sw.js');
-      offerUpdate(reg.waiting);
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => { if (w.state === 'installed') offerUpdate(w); });
-      });
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     } catch (e) {
       console.warn('Service worker:', e);

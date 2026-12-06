@@ -417,17 +417,6 @@ html { -webkit-tap-highlight-color: transparent; }
 .install-btn svg { width: 18px; height: 18px; }
 .install-btn[hidden] { display: none; }
 
-.update-bar {
-  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex; align-items: center; gap: 14px;
-  background: var(--green-900); color: var(--gold-soft);
-  border: 1px solid rgba(212, 175, 55, .5);
-  padding: 8px 10px 8px 20px; border-radius: 999px;
-  font-size: 18px; z-index: 11;
-  box-shadow: 0 10px 30px rgba(0,0,0,.35);
-}
-.update-bar .btn { padding: 4px 14px; font-size: 16px; }
 
 .banner.offline { border-left-color: var(--red); }
 .open-link { display: flex; gap: 8px; max-width: 460px; }

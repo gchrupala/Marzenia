@@ -1,6 +1,7 @@
 // Service worker: the app opens instantly and works offline.
-// Bump VERSION whenever any file of the app changes.
-const VERSION = 'marzenia-v4';
+// Bump VERSION whenever any file of the app changes: open copies of the app
+// then update themselves and reload, with nothing to click.
+const VERSION = 'marzenia-v5';
 const FILES = [
   './',
   './index.html',
@@ -23,19 +24,25 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  // cache: 'reload' skips the browser's HTTP cache, so the new version gets fresh files
+  // (GitHub Pages lets browsers keep files for 10 minutes).
+  event.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
+  const ready = (async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
     await self.clients.claim();
-  })());
-});
-
-self.addEventListener('message', (event) => {
-  if (event.data === 'skip-waiting') self.skipWaiting();
+  })();
+  event.waitUntil(ready);
+  // Then reload pages still running the previous version (everything is saved as you go).
+  // Not awaited inside waitUntil: the reload needs this worker to be active first.
+  ready
+    .then(() => self.clients.matchAll({ type: 'window' }))
+    .then((windows) => windows.forEach((w) => w.navigate(w.url).catch(() => {})));
 });
 
 // Everything comes from the cache first (the list itself lives in the link, after #,

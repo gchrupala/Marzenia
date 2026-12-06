@@ -29,7 +29,7 @@ python3 -m http.server 8000   # http://localhost:8000
 - **Android / Chrome / Edge**: przycisk „Zainstaluj” na górze.
 - **iPhone / iPad**: Safari → Udostępnij → „Do ekranu początkowego”.
 
-Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — użytkownicy zobaczą „Jest nowa wersja aplikacji · Odśwież”. Ikony generuje `node tools/make-icons.js` (wymaga Playwright).
+Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — otwarte i zainstalowane kopie same się zaktualizują i przeładują. Ikony generuje `node tools/make-icons.js` (wymaga Playwright).
 
 ## Struktura
 
