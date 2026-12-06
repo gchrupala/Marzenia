@@ -2,9 +2,9 @@
 //
 // Each guest's device publishes its own reservations for a list as one small note to a
 // few public Nostr relays: independent servers that anyone may use to pass notes on.
-// The note is encrypted with the list's key, which only the link carries, so the relays
-// see noise. Every device reads everyone's notes and works out who has what: the
-// earliest reservation of a wish wins.
+// The note is encrypted with a key made from the list's id, which only the links carry
+// (every link, old ones too), so the relays see noise. Every device reads everyone's
+// notes and works out who has what: the earliest reservation of a wish wins.
 (function () {
 'use strict';
 
@@ -43,12 +43,22 @@ function secretKey() {
 let pub = null;
 const me = () => pub || (pub = hex(secp.schnorr.getPublicKey(secretKey())));
 
-// From the list's key: a public label for its notes and the secret key for their contents.
-async function listKeys(k) {
-  const d = hex(await sha256(te.encode('marzenia/d/' + k)));
-  const raw = await sha256(te.encode('marzenia/aes/' + k));
-  const aes = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  return { d, aes };
+// From the list's id: a public label for its notes and the secret key for their contents.
+// The id is short, so the key is made slowly on purpose (PBKDF2): guessing ids from the
+// labels on the relays would take far too long.
+const keyCache = new Map();
+async function listKeys(id) {
+  if (!keyCache.has(id)) {
+    keyCache.set(id, (async () => {
+      const base = await crypto.subtle.importKey('raw', te.encode(id), 'PBKDF2', false, ['deriveBits']);
+      const k = hex(new Uint8Array(await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('marzenia/reservations/v1'), iterations: 300000 }, base, 256)));
+      const d = hex(await sha256(te.encode('marzenia/d/' + k)));
+      const aes = await crypto.subtle.importKey('raw', await sha256(te.encode('marzenia/aes/' + k)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+      return { d, aes };
+    })());
+  }
+  return keyCache.get(id);
 }
 
 async function seal(aes, obj) {
@@ -114,7 +124,7 @@ function merge(notes, own) {
 
 let session = null;
 
-// Follow the reservations of the list with key k. own() gives this device's state;
+// Follow the reservations of the list with id k. own() gives this device's state;
 // onChange({ best, ok }) runs whenever something changes (ok: a relay answers);
 // firstSync(note) once the relays have answered, with this device's last note on them.
 async function watch(k, own, onChange, firstSync) {
@@ -130,8 +140,10 @@ function stop() {
   if (!session) return;
   const s = session;
   session = null;
-  settle(s, false);
-  for (const sock of s.sockets) { sock.closed = true; try { sock.ws.close(); } catch { /* already closed */ } }
+  const close = () => { for (const sock of s.sockets) { sock.closed = true; try { sock.ws.close(); } catch { /* already closed */ } } };
+  // A note still on its way is delivered first (or given up after the usual wait).
+  if (s.waiters.length) s.waiters.push(close);
+  else close();
 }
 
 function emit(s) {

@@ -187,7 +187,6 @@ function toPayload(list, extra) {
     v: 1, id: list.id, t: list.title, o: list.owner, u: list.updatedAt,
     w: list.items.map((i) => [i.id, i.title, i.url || '', i.note || '']),
     ...(list.lg ? { lg: list.lg } : {}),
-    ...(list.k ? { k: list.k } : {}),
     ...extra,
   };
 }
@@ -209,27 +208,17 @@ function fromPayload(p) {
     owner: str(p.o, 60),
     u: Number.isFinite(p.u) ? p.u : 0,
     lg: typeof p.lg === 'string' && /^[a-z]{2,3}$/.test(p.lg) ? p.lg : '', // language it is written in
-    k: typeof p.k === 'string' && /^[A-Za-z0-9_-]{20,32}$/.test(p.k) ? p.k : '', // key of the shared reservations
     items,
   };
 }
 
 const baseUrl = () => location.href.split('#')[0];
 
-// Lists made before reservations were shared get their key when they are next sent.
-function withKey(list) {
-  if (list.k) return list;
-  const all = myLists();
-  if (!all[list.id]) return list;
-  all[list.id].k = rid(16);
-  store.set('lists', all);
-  return { ...list, k: all[list.id].k };
-}
 async function shareLink(list) {
-  return `${baseUrl()}#l=${await encode(toPayload({ ...withKey(list), lg: list.lg || lang() }))}`;
+  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: list.lg || lang() }))}`;
 }
 async function transferLink(list) {
-  return `${baseUrl()}#e=${await encode(toPayload(withKey(list)))}`;
+  return `${baseUrl()}#e=${await encode(toPayload(list))}`;
 }
 // A guest's link: the list plus every reservation this guest knows about
 // (with shared reservations, just the list: everyone reads them from the relays).
@@ -399,7 +388,7 @@ async function importLink(kind, data) {
       return location.replace('#/edytuj/' + list.id);
     }
     saveMine({
-      id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '', k: list.k || mine?.k || '',
+      id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '',
       items: list.items, createdAt: mine?.createdAt || Date.now(), updatedAt: list.u || Date.now(), sharedAt: mine?.sharedAt || 0,
     });
     toast(t('movedHere'));
@@ -454,7 +443,7 @@ function showHome() {
     const owner = name.value.trim();
     if (owner) store.set('name', owner);
     const now = Date.now();
-    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, lg: lang(), k: rid(16), items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
+    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, lg: lang(), items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
     saveMine(list);
     state.focusNew = true;
     go('#/edytuj/' + list.id);
@@ -821,9 +810,10 @@ async function setMark(it, s) {
   }
   if (shared(getReceived())) {
     // Everyone's notes decide who has it (onSync); someone may have been quicker.
+    const id = state.id;
     if (!(await publishOwn((own) => { own.m[it.id] = [s, own.m[it.id]?.[1] || Date.now()]; }))) return;
-    if (!getReceived()?.own.m[it.id]) return;
-    renderReceived();
+    if (!received()[id]?.own.m[it.id]) return; // someone was quicker (onSync said so)
+    if (state.view === 'received' && state.id === id) renderReceived();
     return toast(s === 'b' ? t('toastBought') : t('toastReservedShared'));
   }
   updateReceived((e) => { e.marks[it.id] = { s, mine: true }; });
@@ -838,14 +828,16 @@ async function release(it, mine) {
 
 async function unmark(it, bought) {
   if (bought && !(await confirmModal(t('undoTitle'), t('undoText'), t('undoOk')))) return;
-  if (!(await release(it, true))) return;
+  const id = state.id;
+  if (!(await release(it, true)) || state.id !== id) return;
   updateReceived((e) => { delete e.marks[it.id]; });
   toast(t('released'));
 }
 
 async function clearOther(it) {
   if (!(await confirmModal(t('staleConfirmTitle'), t(shared(getReceived()) ? 'staleConfirmTextShared' : 'staleConfirmText'), t('staleOk')))) return;
-  if (!(await release(it, false))) return;
+  const id = state.id;
+  if (!(await release(it, false)) || state.id !== id) return;
   updateReceived((e) => { delete e.marks[it.id]; });
 }
 
@@ -858,7 +850,8 @@ async function removeReceived() {
 // ---------- shared reservations (public Nostr relays, see sync.js) ----------
 
 const SYNC = window.MarzeniaSync;
-const shared = (entry) => !!(entry && entry.list.k && SYNC.enabled());
+// Every list from someone else, old links included: the key comes from the list's id.
+const shared = (entry) => !!entry && SYNC.enabled();
 const sync = { ok: null }; // does a relay answer?
 
 // This device's own reservations of a list: { m: { wish: [status, time] }, x: { wish: time } }
@@ -880,7 +873,7 @@ function ownState(id) {
 function follow(entry) {
   const id = entry.list.id;
   sync.ok = null;
-  SYNC.watch(entry.list.k, () => ownState(id), (res) => onSync(id, res), (have) => adopt(id, have));
+  SYNC.watch(id, () => ownState(id), (res) => onSync(id, res), (have) => adopt(id, have));
 }
 
 // The relays answered with this device's own last note: take back what is not known here.
@@ -917,19 +910,20 @@ function onSync(id, { best, ok }) {
   }
   if (ok !== null) sync.ok = ok;
   saveReceived(e);
-  if (lost) { toast(t('takenMeanwhile')); SYNC.save(e.list.k); }
+  if (lost) { toast(t('takenMeanwhile')); SYNC.save(id); }
   if (state.view === 'received' && state.id === id && JSON.stringify([e.marks, sync.ok]) !== before) renderReceived();
 }
 
 // Change this device's reservations and publish them; undone if no relay takes them.
 async function publishOwn(fn) {
-  const e = getReceived();
+  const id = state.id;
+  const e = received()[id];
   const own = ownOf(e);
   const before = JSON.stringify(own);
   fn(own);
   saveReceived(e);
-  if (await SYNC.save(e.list.k)) return true;
-  const back = getReceived();
+  if (await SYNC.save(id)) return true;
+  const back = received()[id];
   if (back) { back.own = JSON.parse(before); saveReceived(back); }
   SYNC.refresh();
   toast(t('syncFailed'));
