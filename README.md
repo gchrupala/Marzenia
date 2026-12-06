@@ -2,16 +2,18 @@
 
 Listy życzeń na Boże Narodzenie — czysta aplikacja HTML, bez serwera i bez kont.
 
-Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne buty, rozmiar 42”) i wysyłasz bliskim link. **Cała lista jest zapisana w linku** (skompresowana, po znaku `#`), a wszystko inne — w przeglądarce.
+Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne buty, rozmiar 42”) i wysyłasz bliskim link. **Cała lista jest zapisana w linku** (skompresowana, po znaku `#`), a wszystko inne — w przeglądarce. Późniejsze zmiany listy i rezerwacje docierają do wszystkich same (patrz niżej).
 
 ## Jak to działa
 
-- **Właściciel** tworzy listę; zapisuje się ona w jego przeglądarce. Przycisk „Wyślij bliskim” daje link z listą. Po zmianach trzeba wysłać link ponownie (aplikacja przypomina).
+- **Właściciel** tworzy listę; zapisuje się ona w jego przeglądarce. Przycisk „Wyślij bliskim” daje link z listą. Link wysyła się raz: goście widzą każdą późniejszą zmianę, gdy otworzą listę (patrz „Lista aktualna u gości” niżej).
 - **Gość** otwiera link, klika „Kupię to” → „Gotowe ✓”. Inni goście widzą to od razu (patrz „Wspólne rezerwacje” niżej); nie trzeba nic wysyłać dalej. Link można przekazać kolejnym gościom przyciskiem „Wyślij dalej”.
 - Właściciel nie widzi rezerwacji, także gdy otworzy link gościa na swoim urządzeniu (bez spoilerów).
-- „Przenieś na inne urządzenie” — link do edycji tej samej listy na telefonie/komputerze (kopia, bez synchronizacji).
+- „Przenieś na inne urządzenie” — link do edycji tej samej listy na telefonie/komputerze; urządzenia właściciela same się synchronizują (wygrywa nowsza zmiana). Tego linku nie wysyła się nikomu: kto go ma, może zmieniać listę.
 
 **Wspólne rezerwacje.** Kto ma link, od razu widzi, co jest zajęte — bez kont, bez zakładania czegokolwiek i bez własnego serwera. Każde urządzenie gościa publikuje swoje rezerwacje jako jedną małą notatkę na kilku publicznych przekaźnikach Nostr (niezależne serwery, z których może korzystać każdy). Notatka jest zaszyfrowana (AES-GCM) kluczem wyliczonym z identyfikatora listy, który jest w każdym linku — także w starych, więc nic nie trzeba wysyłać ponownie. Klucz powstaje celowo wolno (PBKDF2, 300 000 rund), żeby z etykiet na przekaźnikach nie dało się odgadnąć list; przekaźniki widzą tylko szum. Notatkę podpisuje losowy klucz urządzenia. Każde urządzenie czyta notatki wszystkich i ustala, kto co ma: wygrywa wcześniejsza rezerwacja. Właściciel ich nie pobiera (bez spoilerów).
+
+**Lista aktualna u gości.** Każda lista ma własną parę kluczy. Urządzenie właściciela publikuje po każdej zmianie nową wersję listy na tych samych przekaźnikach — zaszyfrowaną tak samo i podpisaną kluczem listy. Link dla gości zawiera klucz publiczny (`p`), więc goście przyjmują tylko wersje podpisane przez właściciela; link „Przenieś na inne urządzenie” zawiera też klucz prywatny (`s`). Goście ze starymi linkami (bez `p`) przyjmują pierwszego autora, którego zobaczą, i odtąd tylko jego. Wersje rozróżnia czas zmiany; wygrywa najnowsza.
 
 ## Języki
 
@@ -42,7 +44,7 @@ Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — otwar
 - `js/app.js` — aplikacja (listy, linki, rezerwacje)
 - `js/i18n.js` — teksty interfejsu we wszystkich językach
 - `js/translate.js` — automatyczne tłumaczenie życzeń (Tłumacz Google)
-- `js/sync.js` — wspólne rezerwacje (przekaźniki Nostr, szyfrowanie)
+- `js/sync.js` — wspólne rezerwacje i aktualna lista u gości (przekaźniki Nostr, szyfrowanie, podpisy)
 - `js/vendor/secp256k1.js` — podpisy Schnorra (noble-secp256k1, MIT)
 - `js/tree.js` — delikatna choinka z lampkami w tle kartki
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline

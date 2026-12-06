@@ -85,8 +85,10 @@ function guestId() {
   return g;
 }
 
-// My own lists: id -> { id, title, owner, lg, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt }
-// (lg: the language the list is written in — the app's language when it was made)
+// My own lists: id -> { id, title, owner, lg, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt, key, publishedU }
+// (lg: the language the list is written in — the app's language when it was made;
+// key: the list's own secret key, which signs the versions published for guests, see sync.js;
+// publishedU: the newest version the relays are known to have)
 const myLists = () => store.get('lists', {});
 function saveMine(list) {
   const all = myLists();
@@ -99,7 +101,7 @@ function deleteMine(id) {
   store.set('lists', all);
 }
 
-// Lists from others: id -> { list:{id,title,owner,items,u}, marks:{ itemId: {s:'r'|'b', name, g, mine} }, openedAt }
+// Lists from others: id -> { list:{id,title,owner,items,u,lg,p}, marks:{ itemId: {s:'r'|'b', name, g, mine} }, openedAt }
 const received = () => store.get('received', {});
 function saveReceived(entry) {
   const all = received();
@@ -181,12 +183,14 @@ function cleanUrl(v) {
   }
 }
 const ID_RE = /^[A-Za-z0-9_-]{4,16}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
 
 function toPayload(list, extra) {
   return {
     v: 1, id: list.id, t: list.title, o: list.owner, u: list.updatedAt,
     w: list.items.map((i) => [i.id, i.title, i.url || '', i.note || '']),
     ...(list.lg ? { lg: list.lg } : {}),
+    ...(list.p ? { p: list.p } : {}), // the list's public key: only versions signed with it count
     ...extra,
   };
 }
@@ -208,17 +212,20 @@ function fromPayload(p) {
     owner: str(p.o, 60),
     u: Number.isFinite(p.u) ? p.u : 0,
     lg: typeof p.lg === 'string' && /^[a-z]{2,3}$/.test(p.lg) ? p.lg : '', // language it is written in
+    p: HEX64.test(p.p) ? p.p : '',
     items,
   };
 }
 
 const baseUrl = () => location.href.split('#')[0];
 
+const listPub = (list) => (list.key ? SYNC.pubOf(list.key) : '');
 async function shareLink(list) {
-  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: list.lg || lang() }))}`;
+  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: list.lg || lang(), p: listPub(list) }))}`;
 }
+// For the owner's other devices: carries the list's secret key too.
 async function transferLink(list) {
-  return `${baseUrl()}#e=${await encode(toPayload(list))}`;
+  return `${baseUrl()}#e=${await encode(toPayload({ ...list, p: listPub(list) }, list.key ? { s: list.key } : {}))}`;
 }
 // A guest's link: the list plus every reservation this guest knows about
 // (with shared reservations, just the list: everyone reads them from the relays).
@@ -361,6 +368,7 @@ function go(hash) {
 
 async function route() {
   SYNC.stop();
+  SYNC.unfollowList();
   const hash = location.hash;
   let m;
   if ((m = hash.match(/^#([le])=(.+)$/))) return importLink(m[1], m[2]);
@@ -390,6 +398,7 @@ async function importLink(kind, data) {
     saveMine({
       id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '',
       items: list.items, createdAt: mine?.createdAt || Date.now(), updatedAt: list.u || Date.now(), sharedAt: mine?.sharedAt || 0,
+      key: HEX64.test(payload.s) ? payload.s : mine?.key || '',
     });
     toast(t('movedHere'));
     return location.replace('#/edytuj/' + list.id);
@@ -402,7 +411,9 @@ async function importLink(kind, data) {
   }
 
   const entry = received()[list.id] || { list: null, marks: {}, openedAt: 0 };
-  if (!entry.list || list.u >= entry.list.u) entry.list = list;
+  const had = entry.list;
+  if (!had || list.u >= had.u) entry.list = { ...list, p: list.p || had?.p || '', lg: list.lg || had?.lg || '' };
+  else if (list.p && !had.p) had.p = list.p;
   const me = guestId();
   const known = new Set(entry.list.items.map((i) => i.id));
   for (const r of Array.isArray(payload.r) && !shared(entry) ? payload.r.slice(0, 300) : []) {
@@ -497,6 +508,7 @@ function updateMine(fn) {
   list.updatedAt = Date.now();
   saveMine(list);
   renderMine();
+  publishSoon(list.id);
 }
 
 function showMine(id) {
@@ -508,7 +520,9 @@ function showMine(id) {
   state.view = 'mine';
   state.id = id;
   scrollTo(0, 0);
+  ensureKey(id);
   renderMine();
+  followMine(id);
 }
 
 function renderMine() {
@@ -532,7 +546,8 @@ function renderMine() {
 }
 
 function ownerView(L) {
-  const changed = L.sharedAt && L.updatedAt > L.sharedAt;
+  const synced = SYNC.enabled() && !!L.key; // guests get every change by themselves
+  const changed = !synced && L.sharedAt && L.updatedAt > L.sharedAt;
   const markShared = () => {
     const l = getMine();
     l.sharedAt = Date.now();
@@ -568,16 +583,17 @@ function ownerView(L) {
     newWishLine(),
     h('section', { class: 'panel' + (changed ? ' attention' : '') },
       h('h2', null, t('sendTitle')),
-      changed
-        ? h('p', { class: 'changed' }, t('changedText'))
+      synced ? h('p', null, t('sendTextSynced'))
+        : changed ? h('p', { class: 'changed' }, t('changedText'))
         : h('p', null, t('sendText')),
       fileWarning(),
       L.items.length
         ? linkBox(() => shareLink(L), { shareTitle: L.title, onShared: markShared })
-        : h('p', { class: 'empty' }, t('addFirst'))),
+        : h('p', { class: 'empty' }, t('addFirst')),
+      synced && L.items.length ? listSyncLine(L) : null),
     h('details', { class: 'panel secret' },
       h('summary', null, t('moveTitle')),
-      h('p', { style: 'margin-top:8px' }, t('moveText')),
+      h('p', { style: 'margin-top:8px' }, t(synced ? 'moveTextSynced' : 'moveText')),
       linkBox(() => transferLink(L), { shareTitle: t('editSuffix', L.title) })),
     h('div', { class: 'footer-links' },
       h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = true; state.editing = null; renderMine(); scrollTo(0, 0); } }, t('previewLink')),
@@ -713,7 +729,10 @@ function showReceived(id) {
   state.id = id;
   renderReceived();
   scrollTo(0, 0);
-  if (shared(received()[id])) follow(received()[id]);
+  if (shared(received()[id])) {
+    follow(received()[id]);
+    followList(received()[id]);
+  }
 }
 
 function renderReceived() {
@@ -928,6 +947,132 @@ async function publishOwn(fn) {
   SYNC.refresh();
   toast(t('syncFailed'));
   return false;
+}
+
+// ---------- the list itself, kept up to date for guests (see sync.js) ----------
+// The owner's device publishes every version, signed with the list's own key; guests and
+// the owner's other devices take newer versions by themselves, so nobody resends links.
+
+const listSync = { id: null, ok: null }; // the list open in the editor; does a relay answer?
+const knownRemote = new Set(); // lists whose newest version on the relays this device knows
+const pub = { running: false, again: new Set(), timer: 0, retry: 0 };
+
+function ensureKey(id) {
+  const l = myLists()[id];
+  if (l && SYNC.enabled() && !l.key) { l.key = SYNC.newListKey(); saveMine(l); }
+}
+
+function remoteVersion(id, data) {
+  try { return data && typeof data === 'object' ? fromPayload({ ...data, v: 1, id }) : null; } catch { return null; }
+}
+
+// Owner: follow the list's versions (from this owner's other devices) and publish this one's.
+function followMine(id) {
+  const L = myLists()[id];
+  if (!SYNC.enabled() || !L?.key) return;
+  Object.assign(listSync, { id, ok: null });
+  SYNC.followList(id, SYNC.pubOf(L.key),
+    (data, author, superseded) => fromOtherDevice(id, data, superseded),
+    (data, author, superseded) => { knownRemote.add(id); fromOtherDevice(id, data, superseded); },
+    (ok) => {
+      if (listSync.id !== id) return;
+      listSync.ok = ok;
+      showListSync();
+      if (ok) publishMine(id);
+    });
+}
+
+// A version of my list from the relays (made on this device or another of mine).
+function fromOtherDevice(id, data, superseded) {
+  const L = myLists()[id];
+  const v = remoteVersion(id, data);
+  if (!L || !v) return publishMine(id);
+  // The relays have that version, unless a later note from here has replaced it there.
+  if (!superseded) L.publishedU = Math.max(L.publishedU || 0, v.u);
+  const newer = v.u > L.updatedAt;
+  if (newer) Object.assign(L, { title: v.title, owner: v.owner, items: v.items, lg: v.lg || L.lg, updatedAt: v.u });
+  saveMine(L);
+  publishMine(id);
+  if (!newer || state.view !== 'mine' || state.id !== id) return showListSync();
+  toast(t('listFromDevice'));
+  const active = document.activeElement;
+  if (state.editing) return; // shown once the wish being edited is saved or cancelled
+  if (active && active.matches('.title-input, .byline-input')) {
+    active.addEventListener('blur', () => setTimeout(() => { if (state.view === 'mine' && state.id === id && !state.editing) renderMine(); }), { once: true });
+    return;
+  }
+  renderMine();
+}
+
+function publishSoon(id) {
+  showListSync();
+  clearTimeout(pub.timer);
+  pub.timer = setTimeout(() => publishMine(id), 700);
+}
+
+// Publish this device's version of a list if the relays do not have it yet. Only once the
+// relays have answered: a newer version from another device must not be overwritten.
+async function publishMine(id) {
+  const L = myLists()[id];
+  if (!SYNC.enabled() || !L?.key || !knownRemote.has(id) || (L.publishedU || 0) >= L.updatedAt) return;
+  if (pub.running) { pub.again.add(id); return; }
+  pub.running = true;
+  clearTimeout(pub.retry);
+  const u = L.updatedAt;
+  const ok = await SYNC.publishList(id, L.key, toPayload(L));
+  pub.running = false;
+  const now = myLists()[id];
+  if (ok && now) { now.publishedU = Math.max(now.publishedU || 0, u); saveMine(now); }
+  const again = new Set(pub.again);
+  pub.again.clear();
+  if (now && (now.publishedU || 0) < now.updatedAt) {
+    if (ok) again.add(id);
+    else pub.retry = setTimeout(() => publishMine(id), 20000); // try again a little later
+  }
+  showListSync();
+  for (const x of again) publishMine(x);
+}
+
+function listSyncState(L) {
+  if ((L.publishedU || 0) >= L.updatedAt) return ['', t('listSyncOk')];
+  return listSync.ok === false ? ['off', t('listSyncOffline')] : ['pending', t('listSyncPending')];
+}
+function listSyncLine(L) {
+  const [cls, msg] = listSyncState(L);
+  return h('p', { class: 'sync-status list-sync ' + cls }, msg);
+}
+function showListSync() {
+  const el = $('.list-sync');
+  const L = getMine();
+  if (!el || !L || state.view !== 'mine') return;
+  const [cls, msg] = listSyncState(L);
+  el.className = 'sync-status list-sync ' + cls;
+  el.textContent = msg;
+}
+
+// Guest: take newer versions of the list (signed with the list's key from the link; for
+// older links, by whoever published it first) and show them.
+function followList(entry) {
+  const id = entry.list.id;
+  const take = (data, author) => newVersion(id, data, author);
+  SYNC.followList(id, entry.list.p || null, take, take);
+}
+
+function newVersion(id, data, author) {
+  const e = received()[id];
+  const v = remoteVersion(id, data);
+  if (!e || !v) return;
+  const newer = v.u > e.list.u;
+  if (!newer && (e.list.p || !author)) return;
+  if (newer) e.list = { ...v, p: e.list.p || author, lg: v.lg || e.list.lg };
+  else e.list.p = author; // from now on, only versions signed with this key count
+  saveReceived(e);
+  if (!newer) return;
+  SYNC.refresh(); // reservations of wishes no longer on the list drop out
+  if (state.view === 'received' && state.id === id) {
+    renderReceived();
+    toast(t('listUpdated'));
+  }
 }
 
 // ---------- translation of a list (own or someone else's) ----------

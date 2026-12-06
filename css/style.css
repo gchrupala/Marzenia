@@ -496,3 +496,6 @@ html { -webkit-tap-highlight-color: transparent; }
 html[lang="fa"] body { line-height: 1.7; }
 html[lang="fa"] .paper-content *, html[lang="fa"] .modal *, html[lang="fa"] .toast { letter-spacing: 0 !important; font-style: normal !important; }
 html[lang="fa"] .title, html[lang="fa"] .title-input, html[lang="fa"] .home-title { line-height: 1.35; }
+.panel .sync-status { margin: 14px 0 0; }
+.sync-status.pending { color: var(--ink-soft); }
+.sync-status.pending::before { color: var(--gold); }
