@@ -12,7 +12,16 @@ Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne but
 - Właściciel, który otworzy taki link na swoim urządzeniu, nie zobaczy rezerwacji (bez spoilerów).
 - „Przenieś na inne urządzenie” — link do edycji tej samej listy na telefonie/komputerze (kopia, bez synchronizacji).
 
-Ograniczenie: bez serwera nie ma wspólnego stanu — rezerwacje rozchodzą się tylko przez wysyłane linki.
+**Wspólne rezerwacje (Firebase).** Gdy w `js/config.js` jest wpisany projekt Firebase, rezerwacje są wspólne: kto ma link, od razu widzi, co jest zajęte, bez przesyłania linków dalej. W Firestore leżą tylko rezerwacje (imię gościa, co rezerwuje), pod losowym kluczem z linku — bez linku nie da się ich odczytać; samej listy tam nie ma. Właściciel ich nie pobiera (bez spoilerów). Bez projektu w `js/config.js` rezerwacje rozchodzą się linkami jak wcześniej.
+
+### Jak założyć Firebase
+
+1. https://console.firebase.google.com → **Utwórz projekt** (np. `marzenia`; Google Analytics niepotrzebne).
+2. **Build → Firestore Database → Utwórz bazę danych**: lokalizacja w Europie (np. `eur3`), tryb **produkcyjny**.
+3. Zakładka **Reguły**: wklej zawartość pliku `firestore.rules` → **Opublikuj**.
+4. **Ustawienia projektu → Ogólne → Identyfikator projektu** wpisz w `js/config.js` (`firebaseProject`) i podbij `VERSION` w `sw.js`.
+
+Darmowy plan (Spark) z dużym zapasem wystarcza na rodzinne listy.
 
 ## Języki
 
@@ -43,6 +52,7 @@ Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — otwar
 - `js/app.js` — aplikacja (listy, linki, rezerwacje)
 - `js/i18n.js` — teksty interfejsu we wszystkich językach
 - `js/translate.js` — automatyczne tłumaczenie życzeń (Tłumacz Google)
+- `js/sync.js`, `js/config.js`, `firestore.rules` — wspólne rezerwacje w Firebase
 - `js/tree.js` — delikatna choinka z lampkami w tle kartki
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline
 - `fonts/` — EB Garamond i Vazirmatn (perski), oba na SIL Open Font License: `OFL-EBGaramond.txt`, `OFL-Vazirmatn.txt`

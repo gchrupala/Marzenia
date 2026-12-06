@@ -467,6 +467,12 @@ html { -webkit-tap-highlight-color: transparent; }
 .lang-option:has(input:checked) { border-color: var(--gold); background: #fbf5e3; }
 .lang-option input { accent-color: var(--red); }
 
+/* shared reservations */
+.sync-status { margin: -10px 0 20px; font-size: 15px; font-style: italic; color: var(--green-ink); }
+.sync-status::before { content: "● "; color: #3c8a5a; font-style: normal; }
+.sync-status.off { color: var(--red); }
+.sync-status.off::before { color: var(--red); }
+
 /* translation of a list */
 .tr-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
