@@ -467,26 +467,24 @@ html { -webkit-tap-highlight-color: transparent; }
 .lang-option:has(input:checked) { border-color: var(--gold); background: #fbf5e3; }
 .lang-option input { accent-color: var(--red); }
 
-/* automatic translation */
-.tr-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px;
-  margin: 0 0 14px;
-  font-style: italic; font-size: 16px; color: var(--ink-soft);
+/* translation of a list */
+.tr-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  margin: 0 0 16px;
+  font-size: 16px; color: var(--ink-soft);
 }
-.tr-bar[hidden] { display: none; }
-.tr-bar .btn-link { font-style: italic; }
-.tr-icon { display: inline-flex; color: var(--gold); margin-inline-end: 2px; }
+.tr-label { display: inline-flex; align-items: center; gap: 6px; font-style: italic; }
+.tr-icon { display: inline-flex; color: var(--gold); }
 .tr-icon svg { width: 16px; height: 16px; }
-.tr-offer {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-style: normal; color: var(--green-ink);
-  border-color: var(--gold); background: #fbf5e3;
+.tr-select {
+  font: inherit; font-style: normal; color: var(--green-ink);
+  background: #fff; border: 1px solid #e3d6b0; border-radius: 999px;
+  padding: 2px 10px; cursor: pointer;
 }
-.tr-offer:hover { background: var(--gold); color: var(--green-900); }
-.tr-offer:hover .tr-icon { color: inherit; }
-.tr-by { font-size: 14px; opacity: .8; margin-inline-start: 4px; }
-.tr-setting { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eadfc2; }
-.tr-setting .hint { margin: 2px 12px 0; font-size: 15px; }
+.tr-select:hover, .tr-select:focus { border-color: var(--gold); outline: none; }
+.tr-select.on { background: #fbf5e3; border-color: var(--gold); }
+.tr-status { font-style: italic; font-size: 15px; }
+.tr-status .btn-link { font-size: 15px; font-style: italic; }
 
 /* Persian: Arabic letters must not be spaced apart, and Vazirmatn has no italics. */
 html[lang="fa"] body { line-height: 1.7; }

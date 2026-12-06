@@ -18,7 +18,7 @@ Ograniczenie: bez serwera nie ma wspólnego stanu — rezerwacje rozchodzą się
 
 Polski, English, Nederlands, Español, فارسی (od prawej do lewej). Aplikacja wybiera język urządzenia (inny niż te — polski); można go zmienić przyciskiem z globusem na górze. Teksty są w `js/i18n.js`; brakujące tłumaczenie zastępuje angielskie.
 
-**Tłumaczenie list.** Gość, którego aplikacja jest w innym języku niż lista (albo gdy link nie mówi, w jakim języku jest lista), widzi przycisk „Przetłumacz życzenia”. Właściciel może to sprawdzić u siebie: zmienić język aplikacji i otworzyć „Zobacz, jak widzą to goście”. Po włączeniu (także w okienku języka) listy od innych są tłumaczone automatycznie przez Tłumacza Google, z przyciskiem „Pokaż oryginał”. Do Google trafiają tylko teksty życzeń; tłumaczenia zostają w przeglądarce, więc działają też offline. Kod: `js/translate.js`.
+**Tłumaczenie list.** Na górze każdej listy — własnej i cudzej — jest wybór „Tłumaczenie”: oryginał albo jeden z pięciu języków. Tłumaczy Tłumacz Google; trafiają do niego tylko teksty życzeń, a tłumaczenia zostają w przeglądarce (działają też offline). Każda lista pamięta swój wybór; listy od innych dostają automatycznie ostatnio wybrany język. Kod: `js/translate.js`.
 
 ## Uruchomienie
 
