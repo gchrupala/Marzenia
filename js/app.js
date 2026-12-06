@@ -794,20 +794,9 @@ addEventListener('storage', (e) => {
   else if (state.view === 'home') showHome();
 });
 
-// ---------- tree & music ----------
+// ---------- tree ----------
 
 $('#tree').innerHTML = window.MarzeniaTree.treeSVG();
-
-const music = window.MarzeniaMusic;
-const musicBtn = $('#music-toggle');
-function syncMusic() {
-  musicBtn.setAttribute('aria-pressed', String(music.enabled));
-  musicBtn.classList.toggle('playing', music.playing);
-  musicBtn.title = music.enabled ? 'Wycisz muzykę' : 'Włącz muzykę';
-}
-musicBtn.addEventListener('click', () => { music.toggle(); syncMusic(); });
-music.onChange(syncMusic);
-syncMusic();
 
 // ---------- installable app (PWA) ----------
 

@@ -36,6 +36,5 @@ Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — użyt
 - `index.html`, `css/style.css` — wygląd (zieleń, biel, złoto, czerwień; EB Garamond)
 - `js/app.js` — aplikacja (listy, linki, rezerwacje)
 - `js/tree.js` — delikatna choinka z lampkami w tle kartki
-- `js/music.js` — cicha pozytywka grająca „Cichą noc” (Web Audio, bez plików audio)
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline
 - `fonts/` — EB Garamond (SIL Open Font License, `OFL.txt`)

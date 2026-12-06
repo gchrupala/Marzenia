@@ -1,12 +1,11 @@
 // Service worker: the app opens instantly and works offline.
 // Bump VERSION whenever any file of the app changes.
-const VERSION = 'marzenia-v3';
+const VERSION = 'marzenia-v4';
 const FILES = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
-  './js/music.js',
   './js/tree.js',
   './manifest.webmanifest',
   './favicon.svg',

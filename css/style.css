@@ -84,27 +84,6 @@ a { color: var(--red); }
   font-variant: small-caps;
 }
 .brand-star { color: var(--gold); }
-.music-toggle {
-  position: relative;
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 175, 55, .5);
-  background: rgba(7, 31, 22, .35);
-  color: var(--gold);
-  cursor: pointer;
-  display: grid; place-items: center;
-  transition: background .2s, transform .2s;
-}
-.music-toggle:hover { background: rgba(212, 175, 55, .15); }
-.music-toggle svg { width: 20px; height: 20px; fill: currentColor; }
-.music-toggle.playing svg { animation: sway 2.4s ease-in-out infinite; }
-.music-off-line {
-  position: absolute; width: 26px; height: 2px; background: var(--gold);
-  transform: rotate(-45deg); opacity: 0; transition: opacity .2s;
-}
-.music-toggle[aria-pressed="false"] .music-off-line { opacity: 1; }
-.music-toggle[aria-pressed="false"] svg { opacity: .55; }
-@keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
 
 /* ---------- the page: white sheet on a green desk ---------- */
 .desk { padding: 0 max(16px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -156,7 +135,6 @@ a { color: var(--red); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tree-light, .tree-star { animation: light-on .01s forwards; }
-  .music-toggle.playing svg { animation: none; }
 }
 
 /* ---------- typography on the sheet ---------- */
