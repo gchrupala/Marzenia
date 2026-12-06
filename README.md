@@ -7,9 +7,8 @@ Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne but
 ## Jak to działa
 
 - **Właściciel** tworzy listę; zapisuje się ona w jego przeglądarce. Przycisk „Wyślij bliskim” daje link z listą. Po zmianach trzeba wysłać link ponownie (aplikacja przypomina).
-- **Gość** otwiera link, klika „Kupię to” → „Gotowe ✓”. Rezerwacje zapisują się na jego urządzeniu.
-- **Żeby inni wiedzieli, co jest zajęte**, gość wysyła dalej link „Daj znać innym” — zawiera listę i wszystkie znane mu rezerwacje. Kto go otworzy, zobaczy je i może dodać swoje.
-- Właściciel, który otworzy taki link na swoim urządzeniu, nie zobaczy rezerwacji (bez spoilerów).
+- **Gość** otwiera link, klika „Kupię to” → „Gotowe ✓”. Inni goście widzą to od razu (patrz „Wspólne rezerwacje” niżej); nie trzeba nic wysyłać dalej. Link można przekazać kolejnym gościom przyciskiem „Wyślij dalej”.
+- Właściciel nie widzi rezerwacji, także gdy otworzy link gościa na swoim urządzeniu (bez spoilerów).
 - „Przenieś na inne urządzenie” — link do edycji tej samej listy na telefonie/komputerze (kopia, bez synchronizacji).
 
 **Wspólne rezerwacje.** Kto ma link, od razu widzi, co jest zajęte — bez kont, bez zakładania czegokolwiek i bez własnego serwera. Każde urządzenie gościa publikuje swoje rezerwacje jako jedną małą notatkę na kilku publicznych przekaźnikach Nostr (niezależne serwery, z których może korzystać każdy). Notatka jest zaszyfrowana kluczem z linku (AES-GCM), więc przekaźniki widzą tylko szum; podpisuje ją losowy klucz urządzenia. Każde urządzenie czyta notatki wszystkich i ustala, kto co ma: wygrywa wcześniejsza rezerwacja. Właściciel ich nie pobiera (bez spoilerów). Listy wysłane przed tą zmianą (bez klucza w linku) działają jak dawniej — rezerwacje rozchodzą się przez linki „Daj znać innym”.

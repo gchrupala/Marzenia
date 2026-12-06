@@ -115,10 +115,11 @@ function merge(notes, own) {
 let session = null;
 
 // Follow the reservations of the list with key k. own() gives this device's state;
-// onChange({ best, ok }) runs whenever something changes (ok: a relay answers).
-async function watch(k, own, onChange) {
+// onChange({ best, ok }) runs whenever something changes (ok: a relay answers);
+// firstSync(note) once the relays have answered, with this device's last note on them.
+async function watch(k, own, onChange, firstSync) {
   stop();
-  const s = session = { k, own, onChange, notes: new Map(), mineSeen: 0, mine: null, sockets: [], ok: null, checked: false, waiters: [] };
+  const s = session = { k, own, onChange, firstSync, notes: new Map(), mineSeen: 0, mine: null, sockets: [], ok: null, checked: false, waiters: [] };
   Object.assign(s, await listKeys(k));
   if (session !== s) return;
   for (const url of RELAYS) connect(s, url, 0);
@@ -205,6 +206,8 @@ async function afterSync(s, sock) {
   // First relay to answer: if the relays do not have what this device has, publish it.
   await new Promise((ok) => setTimeout(ok, 1200)); // let the others answer too
   if (session !== s || s.mine) return;
+  if (s.firstSync) s.firstSync(s.mineData || null);
+  emit(s);
   const own = clean(s.own());
   const empty = !Object.keys(own.m).length && !Object.keys(own.x).length;
   const have = s.mineData;

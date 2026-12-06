@@ -277,12 +277,12 @@ function confirmModal(title, body, ok, cancel = t('cancel')) {
       h('button', { type: 'submit', class: 'btn btn-primary' }, ok))));
 }
 
-function askName() {
+function askName(sharedList) {
   return modal((done) => {
     const input = h('input', { class: 'text-input', name: 'name', maxlength: '60', placeholder: t('askNamePlaceholder'), autocomplete: 'given-name', dir: 'auto' });
     return h('form', { onsubmit: (e) => { e.preventDefault(); done(input.value.trim()); } },
       h('h2', null, t('askNameTitle')),
-      h('p', null, t('askNameText')),
+      h('p', null, t(sharedList ? 'askNameTextShared' : 'askNameText')),
       input,
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => done(null) }, t('cancel')),
@@ -814,7 +814,7 @@ function updateReceived(fn) {
 
 async function setMark(it, s) {
   if (s === 'r' && !store.get('name', '') && !store.get('nameAsked', false)) {
-    const answer = await askName();
+    const answer = await askName(shared(getReceived()));
     if (answer === null) return;
     store.set('nameAsked', true);
     if (answer) store.set('name', answer);
@@ -844,13 +844,13 @@ async function unmark(it, bought) {
 }
 
 async function clearOther(it) {
-  if (!(await confirmModal(t('staleConfirmTitle'), t('staleConfirmText'), t('staleOk')))) return;
+  if (!(await confirmModal(t('staleConfirmTitle'), t(shared(getReceived()) ? 'staleConfirmTextShared' : 'staleConfirmText'), t('staleOk')))) return;
   if (!(await release(it, false))) return;
   updateReceived((e) => { delete e.marks[it.id]; });
 }
 
 async function removeReceived() {
-  if (!(await confirmModal(t('removeHereTitle'), t('removeHereText'), t('removeOk')))) return;
+  if (!(await confirmModal(t('removeHereTitle'), t(shared(getReceived()) ? 'removeHereTextShared' : 'removeHereText'), t('removeOk')))) return;
   deleteReceived(state.id);
   go('#/');
 }
@@ -864,8 +864,9 @@ const sync = { ok: null }; // does a relay answer?
 // This device's own reservations of a list: { m: { wish: [status, time] }, x: { wish: time } }
 function ownOf(entry) {
   if (!entry.own) {
-    // Reservations made on this device before they were shared.
-    entry.own = { m: {}, x: {} };
+    // Reservations made on this device before they were shared. fresh: not yet compared
+    // with what the relays have from this device (e.g. the list was removed and opened again).
+    entry.own = { m: {}, x: {}, fresh: true };
     for (const [w, mk] of Object.entries(entry.marks)) if (mk.mine) entry.own.m[w] = [mk.s, Date.now()];
   }
   return entry.own;
@@ -879,7 +880,20 @@ function ownState(id) {
 function follow(entry) {
   const id = entry.list.id;
   sync.ok = null;
-  SYNC.watch(entry.list.k, () => ownState(id), (res) => onSync(id, res));
+  SYNC.watch(entry.list.k, () => ownState(id), (res) => onSync(id, res), (have) => adopt(id, have));
+}
+
+// The relays answered with this device's own last note: take back what is not known here.
+function adopt(id, have) {
+  const e = received()[id];
+  if (!e) return;
+  const own = ownOf(e);
+  if (own.fresh && have) {
+    own.m = { ...have.m, ...own.m };
+    own.x = { ...have.x, ...own.x };
+  }
+  delete own.fresh;
+  saveReceived(e);
 }
 
 // Everyone's reservations changed (or whether a relay answers).
