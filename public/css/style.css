@@ -71,7 +71,7 @@ a { color: var(--red); }
 .topbar {
   max-width: 880px;
   margin: 0 auto;
-  padding: 18px 24px 14px;
+  padding: calc(18px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 14px max(24px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -107,7 +107,7 @@ a { color: var(--red); }
 @keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
 
 /* ---------- the page: white sheet on a green desk ---------- */
-.desk { padding: 0 16px 64px; }
+.desk { padding: 0 max(16px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .paper {
   position: relative;
   max-width: 816px;           /* like a document page */
@@ -401,7 +401,7 @@ a { color: var(--red); }
 /* ---------- small screens ---------- */
 @media (max-width: 700px) {
   body { font-size: 18px; }
-  .desk { padding: 0 8px 40px; }
+  .desk { padding: 0 max(8px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   .paper-content { padding: 48px 22px 64px; }
   .title, .title-input { font-size: 36px; }
   .home-title { font-size: 48px; }
@@ -421,3 +421,47 @@ details.panel summary {
   list-style-position: inside;
 }
 details.panel summary::marker { color: var(--gold); }
+
+/* ---------- app (PWA) ---------- */
+html { -webkit-tap-highlight-color: transparent; }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+.install-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, .5);
+  background: rgba(7, 31, 22, .35);
+  color: var(--gold-soft);
+  font-size: 17px;
+  cursor: pointer;
+}
+.install-btn:hover { background: rgba(212, 175, 55, .15); }
+.install-btn svg { width: 18px; height: 18px; }
+.install-btn[hidden] { display: none; }
+
+.update-bar {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px;
+  background: var(--green-900); color: var(--gold-soft);
+  border: 1px solid rgba(212, 175, 55, .5);
+  padding: 8px 10px 8px 20px; border-radius: 999px;
+  font-size: 18px; z-index: 11;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+.update-bar .btn { padding: 4px 14px; font-size: 16px; }
+
+.banner.offline { border-left-color: var(--red); }
+.open-link { display: flex; gap: 8px; max-width: 460px; }
+.open-link input { flex: 1; min-width: 0; }
+.ios-steps { margin: 0; padding-left: 22px; color: var(--ink); font-size: 18px; }
+.ios-steps li { margin: 4px 0; }
+.ios-share-icon { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; color: #2f7cf6; }
+
+@media (display-mode: standalone) {
+  body { overscroll-behavior-y: none; }
+  .topbar { user-select: none; -webkit-user-select: none; }
+}
+@media (max-width: 700px) {
+  .install-btn { padding: 0 12px; font-size: 16px; }
+}

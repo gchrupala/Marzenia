@@ -19,6 +19,19 @@ docker build -t marzenia .
 docker run -p 3000:3000 -v marzenia-data:/data marzenia
 ```
 
+## Aplikacja (PWA)
+
+Marzenia instaluje się jak zwykła aplikacja:
+
+- **Android / Chrome / Edge**: przycisk „Zainstaluj” na górze (albo menu przeglądarki → „Zainstaluj aplikację”).
+- **iPhone / iPad**: Safari → Udostępnij → „Do ekranu początkowego” (przycisk „Zainstaluj” pokazuje instrukcję).
+
+Działa offline: otwiera się bez internetu i pokazuje ostatnio oglądane listy (tylko do odczytu). Na stronie głównej można wkleić link do listy — przydatne w zainstalowanej aplikacji, która nie ma paska adresu.
+
+Instalacja wymaga HTTPS (poza `localhost`).
+
+Po zmianie plików w `public/` podbij `VERSION` w `public/sw.js` — użytkownicy zobaczą „Jest nowa wersja aplikacji · Odśwież”. Ikony generuje `node tools/make-icons.js` (wymaga Playwright).
+
 ## Jak to działa
 
 - **Link dla rodziny**: `/l/<id>` — podgląd i rezerwacje.
@@ -33,4 +46,5 @@ docker run -p 3000:3000 -v marzenia-data:/data marzenia
 - `public/js/app.js` — aplikacja
 - `public/js/tree.js` — delikatna choinka z lampkami w tle kartki
 - `public/js/music.js` — cicha pozytywka grająca „Cichą noc” (Web Audio, bez plików audio)
+- `public/sw.js`, `public/manifest.webmanifest`, `public/icons/` — aplikacja instalowalna i offline
 - `public/fonts/` — EB Garamond (SIL Open Font License, `OFL.txt`)

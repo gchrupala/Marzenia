@@ -69,6 +69,8 @@ function forgetVisited(id) {
 
 // ---------- API ----------
 
+let lastFromCache = false; // true when the service worker answered from its offline copy
+
 async function api(method, path, body, key) {
   const headers = { 'X-Guest-Token': guestToken() };
   if (key) headers['X-Edit-Key'] = key;
@@ -79,6 +81,7 @@ async function api(method, path, body, key) {
   } catch {
     throw new Error('Brak połączenia z serwerem');
   }
+  lastFromCache = res.headers.get('X-From-Cache') === '1';
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Coś poszło nie tak'), { status: res.status });
   return data;
@@ -249,6 +252,8 @@ function showHome() {
       h('label', { class: 'field' }, h('span', null, 'Twoje imię'), name),
       h('label', { class: 'field' }, h('span', null, 'Nazwa listy'), title),
       h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Stwórz listę ✦'))),
+    h('h2', { class: 'section-title' }, 'Masz link do listy?'),
+    openLinkForm(),
     mine.length ? [
       h('h2', { class: 'section-title' }, 'Twoje listy'),
       h('ul', { class: 'my-lists' }, mine.map(([id, v]) =>
@@ -262,12 +267,39 @@ function showHome() {
   );
 }
 
+// Open a list from a pasted link (handy in the installed app, which has no address bar).
+function parseListLink(text) {
+  const t = text.trim();
+  if (/^[A-Za-z0-9_-]{8,16}$/.test(t)) return { id: t, key: null };
+  try {
+    const u = new URL(t, location.origin);
+    const m = u.pathname.match(/^\/l\/([A-Za-z0-9_-]+)\/?$/);
+    if (!m) return null;
+    return { id: m[1], key: new URLSearchParams(u.hash.slice(1)).get('k') };
+  } catch {
+    return null;
+  }
+}
+
+function openLinkForm() {
+  const input = h('input', { class: 'text-input', inputmode: 'url', autocomplete: 'off', placeholder: 'Wklej link od bliskiej osoby albo swój link do edycji', 'aria-label': 'Link do listy' });
+  return h('form', {
+    class: 'open-link',
+    onsubmit: (e) => {
+      e.preventDefault();
+      const link = parseListLink(input.value);
+      if (!link) { toast('To nie wygląda na link do listy'); return; }
+      navigate(`/l/${link.id}` + (link.key ? `#k=${link.key}` : ''));
+    },
+  }, input, h('button', { type: 'submit', class: 'btn btn-gold' }, 'Otwórz'));
+}
+
 // ---------- list page ----------
 
 const state = {
   id: null, key: null, list: null,
   editing: null, reveal: false, preview: false,
-  focusNew: false, poll: null,
+  focusNew: false, poll: null, offline: false,
 };
 
 async function showList(id) {
@@ -291,13 +323,15 @@ async function showList(id) {
 
 async function load() {
   const list = await listApi('GET', '');
+  const fromCache = lastFromCache;
   if (state.id !== list.id) return; // user navigated away meanwhile
-  if (state.key && !list.isOwner) { forgetOwned(list.id); state.key = null; }
-  setList(list);
+  if (state.key && !list.isOwner && !fromCache) { forgetOwned(list.id); state.key = null; }
+  setList(list, fromCache);
 }
 
-function setList(list) {
+function setList(list, fromCache = false) {
   state.list = list;
+  state.offline = fromCache;
   if (list.isOwner) saveOwned(list.id, state.key, list.title);
   else rememberVisited(list);
   document.title = `${list.title} — Marzenia`;
@@ -309,7 +343,8 @@ function renderError(e) {
   mount(
     h('p', { class: 'eyebrow' }, 'Ups'),
     h('h1', { class: 'title' }, e.status === 404 ? 'Nie ma takiej listy' : 'Nie udało się wczytać listy'),
-    h('p', { class: 'byline' }, e.status === 404 ? 'Może link jest niepełny albo lista została usunięta.' : e.message),
+    h('p', { class: 'byline' }, e.status === 404 ? 'Może link jest niepełny albo lista została usunięta.'
+      : !e.status ? 'Brak internetu, a tej listy nie ma jeszcze w pamięci tego urządzenia.' : e.message),
     ornament(),
     h('a', { class: 'btn btn-primary', href: '/', 'data-link': true }, 'Na stronę główną'));
 }
@@ -319,7 +354,9 @@ function render() {
   const active = document.activeElement;
   const keepNewFocus = (active && active.id === 'new-wish-input') || state.focusNew;
   const draft = $('#new-wish-input')?.value || '';
-  mount(L.isOwner && !state.preview ? ownerView(L) : guestView(L));
+  mount(
+    state.offline ? h('div', { class: 'banner offline' }, 'Brak internetu — to ostatnio zapisana wersja listy. Zmiany zapiszesz, gdy wróci połączenie.') : null,
+    L.isOwner && !state.preview ? ownerView(L) : guestView(L));
   document.querySelectorAll('.title-input').forEach(autosize);
   const input = $('#new-wish-input');
   if (input) {
@@ -632,5 +669,85 @@ function syncMusic() {
 musicBtn.addEventListener('click', () => { music.toggle(); syncMusic(); });
 music.onChange(syncMusic);
 syncMusic();
+
+// ---------- installable app (PWA) ----------
+
+const installBtn = $('#install-btn');
+let installPrompt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  installBtn.hidden = false;
+});
+addEventListener('appinstalled', () => {
+  installPrompt = null;
+  installBtn.hidden = true;
+  toast('Zainstalowano ✦');
+});
+if (iOS && !standalone()) installBtn.hidden = false;
+
+installBtn.addEventListener('click', async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    installPrompt = null;
+    if (outcome === 'accepted') installBtn.hidden = true;
+  } else if (iOS) {
+    iosInstallHelp();
+  }
+});
+
+function iosInstallHelp() {
+  const shareIcon = h('span', { class: 'ios-share-icon', 'aria-label': 'ikona Udostępnij' });
+  shareIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v12M12 3l-4 4M12 3l4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return modal((done) => h('form', { onsubmit: (e) => { e.preventDefault(); done(true); } },
+    h('h2', null, 'Dodaj do ekranu początkowego'),
+    h('ol', { class: 'ios-steps' },
+      h('li', null, 'Stuknij ', shareIcon, ' „Udostępnij” w Safari.'),
+      h('li', null, 'Wybierz „Do ekranu początkowego”.'),
+      h('li', null, 'Stuknij „Dodaj”.')),
+    h('p', null, 'Aplikacja na iPhonie ma osobną pamięć. Swoją listę otworzysz w niej, wklejając prywatny link do edycji na stronie głównej.'),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Rozumiem'))));
+}
+
+// Offline support + updates.
+if ('serviceWorker' in navigator) {
+  let updateRequested = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updateRequested) location.reload();
+  });
+
+  const offerUpdate = (worker) => {
+    if (!worker || !navigator.serviceWorker.controller || $('.update-bar')) return;
+    document.body.append(h('div', { class: 'update-bar', role: 'status' },
+      'Jest nowa wersja aplikacji',
+      h('button', {
+        type: 'button', class: 'btn btn-primary',
+        onclick: () => { updateRequested = true; worker.postMessage('skip-waiting'); },
+      }, 'Odśwież')));
+  };
+
+  addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      offerUpdate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => { if (w.state === 'installed') offerUpdate(w); });
+      });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    } catch (e) {
+      console.warn('Service worker:', e);
+    }
+  });
+}
+
+addEventListener('offline', () => toast('Brak internetu'));
+addEventListener('online', () => {
+  if (state.id && state.list && !state.editing) load().catch(() => {});
+});
 
 route();
