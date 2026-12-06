@@ -1,3 +1,6 @@
+(function () {
+'use strict';
+
 // Quiet music box playing "Cicha noc" (Franz Gruber, 1818 — public domain),
 // synthesised with the Web Audio API, so there is no audio file to license.
 
@@ -111,7 +114,7 @@ function schedule() {
 
 function emit() { listeners.forEach((fn) => fn(playing)); }
 
-export const music = {
+const music = {
   get enabled() { return localStorage.getItem(PREF_KEY) !== 'off'; },
   get playing() { return playing; },
   onChange(fn) { listeners.add(fn); },
@@ -170,3 +173,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing) { pausedByVisibility = true; music.stop(); }
   else if (!document.hidden && pausedByVisibility) { pausedByVisibility = false; music.start(); }
 });
+
+window.MarzeniaMusic = music;
+})();

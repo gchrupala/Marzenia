@@ -1,3 +1,6 @@
+(function () {
+'use strict';
+
 // Faint "printed" Christmas tree with lights that appear one by one and twinkle.
 // Static markup only — no user data goes in here.
 
@@ -49,7 +52,7 @@ function star(cx, cy, r1, r2) {
   return pts.join(' ');
 }
 
-export function treeSVG() {
+function treeSVG() {
   // Pseudo-random but stable, so the tree looks the same on every visit.
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -91,3 +94,6 @@ export function treeSVG() {
   <polygon class="tree-star" style="--d:.2s" points="${star(CX, 42, 20, 8.5)}" fill="#d4af37"/>
 </svg>`;
 }
+
+window.MarzeniaTree = { treeSVG };
+})();

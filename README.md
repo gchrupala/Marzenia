@@ -1,50 +1,41 @@
 # Marzenia ✦
 
-Listy życzeń na Boże Narodzenie. Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne buty, rozmiar 42”), wysyłasz link bliskim, a oni rezerwują prezenty („Kupię to” → „Gotowe ✓”). Właściciel listy domyślnie nie widzi rezerwacji.
+Listy życzeń na Boże Narodzenie — czysta aplikacja HTML, bez serwera i bez kont.
+
+Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne buty, rozmiar 42”) i wysyłasz bliskim link. **Cała lista jest zapisana w linku** (skompresowana, po znaku `#`), a wszystko inne — w przeglądarce.
+
+## Jak to działa
+
+- **Właściciel** tworzy listę; zapisuje się ona w jego przeglądarce. Przycisk „Wyślij bliskim” daje link z listą. Po zmianach trzeba wysłać link ponownie (aplikacja przypomina).
+- **Gość** otwiera link, klika „Kupię to” → „Gotowe ✓”. Rezerwacje zapisują się na jego urządzeniu.
+- **Żeby inni wiedzieli, co jest zajęte**, gość wysyła dalej link „Daj znać innym” — zawiera listę i wszystkie znane mu rezerwacje. Kto go otworzy, zobaczy je i może dodać swoje.
+- Właściciel, który otworzy taki link na swoim urządzeniu, nie zobaczy rezerwacji (bez spoilerów).
+- „Przenieś na inne urządzenie” — link do edycji tej samej listy na telefonie/komputerze (kopia, bez synchronizacji).
+
+Ograniczenie: bez serwera nie ma wspólnego stanu — rezerwacje rozchodzą się tylko przez wysyłane linki.
 
 ## Uruchomienie
 
-Wymaga Node 18+. Brak zależności.
+Wystarczy otworzyć `index.html` w przeglądarce. Żeby wysyłać linki innym i instalować aplikację, trzeba ją umieścić w internecie, np. **GitHub Pages**: Settings → Pages → Deploy from a branch → wybierz gałąź i katalog `/ (root)`.
+
+Lokalnie z instalacją i offline:
 
 ```sh
-npm start            # http://localhost:3000
-```
-
-Zmienne środowiskowe: `PORT` (domyślnie 3000), `DATA_DIR` (domyślnie `./data`; tam trafia `lists.json`).
-
-Docker:
-
-```sh
-docker build -t marzenia .
-docker run -p 3000:3000 -v marzenia-data:/data marzenia
+python3 -m http.server 8000   # http://localhost:8000
 ```
 
 ## Aplikacja (PWA)
 
-Marzenia instaluje się jak zwykła aplikacja:
+- **Android / Chrome / Edge**: przycisk „Zainstaluj” na górze.
+- **iPhone / iPad**: Safari → Udostępnij → „Do ekranu początkowego”.
 
-- **Android / Chrome / Edge**: przycisk „Zainstaluj” na górze (albo menu przeglądarki → „Zainstaluj aplikację”).
-- **iPhone / iPad**: Safari → Udostępnij → „Do ekranu początkowego” (przycisk „Zainstaluj” pokazuje instrukcję).
-
-Działa offline: otwiera się bez internetu i pokazuje ostatnio oglądane listy (tylko do odczytu). Na stronie głównej można wkleić link do listy — przydatne w zainstalowanej aplikacji, która nie ma paska adresu.
-
-Instalacja wymaga HTTPS (poza `localhost`).
-
-Po zmianie plików w `public/` podbij `VERSION` w `public/sw.js` — użytkownicy zobaczą „Jest nowa wersja aplikacji · Odśwież”. Ikony generuje `node tools/make-icons.js` (wymaga Playwright).
-
-## Jak to działa
-
-- **Link dla rodziny**: `/l/<id>` — podgląd i rezerwacje.
-- **Link do edycji**: `/l/<id>#k=<klucz>` — klucz zapisuje się w przeglądarce właściciela i znika z paska adresu, żeby nie wysłać go przez przypadek.
-- Goście są rozpoznawani po losowym identyfikatorze w `localStorage` — tylko osoba, która zarezerwowała, może zwolnić rezerwację.
-- Dane: jeden plik JSON, zapisywany atomowo. Wystarczy dla rodziny i znajomych.
+Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — użytkownicy zobaczą „Jest nowa wersja aplikacji · Odśwież”. Ikony generuje `node tools/make-icons.js` (wymaga Playwright).
 
 ## Struktura
 
-- `server.js` — serwer HTTP + API (`/api/lists/...`)
-- `public/index.html`, `public/css/style.css` — wygląd (zieleń, biel, złoto, czerwień; EB Garamond)
-- `public/js/app.js` — aplikacja
-- `public/js/tree.js` — delikatna choinka z lampkami w tle kartki
-- `public/js/music.js` — cicha pozytywka grająca „Cichą noc” (Web Audio, bez plików audio)
-- `public/sw.js`, `public/manifest.webmanifest`, `public/icons/` — aplikacja instalowalna i offline
-- `public/fonts/` — EB Garamond (SIL Open Font License, `OFL.txt`)
+- `index.html`, `css/style.css` — wygląd (zieleń, biel, złoto, czerwień; EB Garamond)
+- `js/app.js` — aplikacja (listy, linki, rezerwacje)
+- `js/tree.js` — delikatna choinka z lampkami w tle kartki
+- `js/music.js` — cicha pozytywka grająca „Cichą noc” (Web Audio, bez plików audio)
+- `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline
+- `fonts/` — EB Garamond (SIL Open Font License, `OFL.txt`)
