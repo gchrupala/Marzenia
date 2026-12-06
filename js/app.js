@@ -185,6 +185,7 @@ function toPayload(list, extra) {
   return {
     v: 1, id: list.id, t: list.title, o: list.owner, u: list.updatedAt,
     w: list.items.map((i) => [i.id, i.title, i.url || '', i.note || '']),
+    ...(list.lg ? { lg: list.lg } : {}),
     ...extra,
   };
 }
@@ -205,6 +206,7 @@ function fromPayload(p) {
     title: str(p.t, 120) || t('wishList'),
     owner: str(p.o, 60),
     u: Number.isFinite(p.u) ? p.u : 0,
+    lg: typeof p.lg === 'string' && /^[a-z]{2,3}$/.test(p.lg) ? p.lg : '', // language it is written in
     items,
   };
 }
@@ -212,7 +214,8 @@ function fromPayload(p) {
 const baseUrl = () => location.href.split('#')[0];
 
 async function shareLink(list) {
-  return `${baseUrl()}#l=${await encode(toPayload(list))}`;
+  // The owner writes in the app's language: guests in other languages are offered a translation.
+  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: lang() }))}`;
 }
 async function transferLink(list) {
   return `${baseUrl()}#e=${await encode(toPayload(list))}`;
@@ -347,7 +350,7 @@ const fileWarning = () => location.protocol === 'file:'
 
 // ---------- routing (everything after #) ----------
 
-const state = { view: null, id: null, editing: null, preview: false, focusNew: false };
+const state = { view: null, id: null, editing: null, preview: false, focusNew: false, original: new Set() };
 
 function go(hash) {
   if (location.hash === hash) route();
@@ -471,13 +474,14 @@ function showHome() {
       h('h2', { class: 'section-title' }, t('othersLists')),
       h('ul', { class: 'my-lists' }, others.map((e) =>
         h('li', null,
-          h('a', { href: '#/lista/' + e.list.id, dir: 'auto' }, e.list.title),
+          translatable(h('a', { href: '#/lista/' + e.list.id, dir: 'auto' }, e.list.title), e.list),
           e.list.owner ? h('span', { class: 'who', dir: 'auto' }, e.list.owner) : null)))
     ] : null,
     h('h2', { class: 'section-title' }, t('haveLink')),
     h('form', { class: 'open-link', onsubmit: open }, pasted, h('button', { type: 'submit', class: 'btn btn-gold' }, t('open'))),
     h('p', { class: 'hint', style: 'margin-top:28px;font-size:16px' }, t('localNote')),
   );
+  translatePage();
 }
 
 // ---------- my list (editing) ----------
@@ -713,6 +717,7 @@ function renderReceived() {
   if (!entry) return showHome();
   document.title = `${entry.list.title} — Marzenia`;
   mount(guestView(entry.list, entry));
+  translatePage();
 }
 
 // entry === null: the owner's preview (no reservations shown)
@@ -727,13 +732,14 @@ function guestView(L, entry) {
       t('previewBanner') + ' ',
       h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = false; renderMine(); } }, t('backToEdit'))) : null,
     h('p', { class: 'eyebrow' }, t('wishList')),
-    h('h1', { class: 'title', dir: 'auto' }, L.title),
+    preview ? h('h1', { class: 'title', dir: 'auto' }, L.title) : translatable(h('h1', { class: 'title', dir: 'auto' }, L.title), L),
     L.owner ? h('p', { class: 'byline' }, t('from') + ' ', h('bdi', null, L.owner)) : null,
     ornament(),
+    preview ? null : h('p', { class: 'tr-bar', id: 'tr-bar', hidden: true, 'data-offer': !!L.lg && !sameLang(L.lg, lang()) }),
     items.length
       ? h('p', { class: 'hint' }, t('guestHint', L.owner))
       : h('p', { class: 'empty' }, t('emptyList')),
-    h('ol', { class: 'wishes' }, items.map((it) => guestItem(it, marks[it.id], preview))),
+    h('ol', { class: 'wishes' }, items.map((it) => guestItem(it, marks[it.id], preview, L))),
     items.length && !preview ? h('p', { class: 'hint', style: 'margin-top:18px' },
       taken === items.length ? t('allTaken') : t('takenCount', taken, items.length)) : null,
     !preview && items.length ? h('section', { class: 'panel' + (mineCount ? ' attention' : '') },
@@ -747,7 +753,8 @@ function guestView(L, entry) {
   ];
 }
 
-function guestItem(it, m, preview) {
+function guestItem(it, m, preview, L) {
+  const tr = (el) => (preview ? el : translatable(el, L));
   const bought = m?.s === 'b';
   let claim;
   if (preview) {
@@ -769,8 +776,8 @@ function guestItem(it, m, preview) {
   return h('li', { class: 'wish' + (m && !preview ? ' claimed' : '') + (bought && !preview ? ' bought' : '') },
     h('span', { class: 'wish-bullet', 'aria-hidden': 'true' }, bought && !preview ? '✓' : '✦'),
     h('div', { class: 'wish-main' },
-      h('div', { class: 'wish-title', dir: 'auto' }, it.title),
-      it.note ? h('p', { class: 'wish-note', dir: 'auto' }, it.note) : null,
+      tr(h('div', { class: 'wish-title', dir: 'auto' }, it.title)),
+      it.note ? tr(h('p', { class: 'wish-note', dir: 'auto' }, it.note)) : null,
       itemMeta(it, true)),
     claim);
 }
@@ -811,9 +818,82 @@ async function removeReceived() {
   go('#/');
 }
 
+// ---------- automatic translation (only other people's lists) ----------
+
+const TR = window.MarzeniaTranslate;
+const autoTranslate = () => store.get('translate', false) === true;
+const sameLang = (code, target) => !!code && code.toLowerCase().split('-')[0] === target;
+function langName(code) {
+  try { return new Intl.DisplayNames([lang()], { type: 'language' }).of(code) || code; } catch { return code; }
+}
+
+// Text that may be shown translated; the original stays in data-tr.
+// A list written in the app's language is left alone.
+function translatable(el, L) {
+  if (!sameLang(L.lg, lang())) el.dataset.tr = el.textContent;
+  return el;
+}
+
+const GLOBE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+
+// The line above a received list: offer, progress, or "translated · show original".
+function trBar(st, from) {
+  const bar = $('#tr-bar');
+  if (!bar) return;
+  const btn = (label, onclick) => h('button', { type: 'button', class: 'btn-link', onclick }, label);
+  const parts = {
+    offer: [btn(t('translateOffer'), () => {
+      store.set('translate', true);
+      toast(t('translateOn'));
+      translatePage();
+    }), h('span', { class: 'tr-by' }, ' · ' + t('byGoogle'))],
+    busy: [t('translating')],
+    done: [t('translatedFrom', [...(from || [])].map(langName).join(t('listSep'))) + ' · ',
+      btn(t('showOriginal'), () => { state.original.add(state.id); renderReceived(); })],
+    original: [btn(t('showTranslation'), () => { state.original.delete(state.id); renderReceived(); })],
+    failed: [t('translateFailed') + ' ', btn(t('retry'), translatePage)],
+  }[st];
+  bar.hidden = !parts;
+  const icon = h('span', { class: 'tr-icon', 'aria-hidden': 'true' });
+  icon.innerHTML = GLOBE;
+  bar.replaceChildren(...(parts ? [icon, ...parts] : []));
+}
+
+// Show the translations of everything marked translatable on the page: known ones at
+// once (no flicker on re-render), the rest when Google Translate answers.
+let trRun = 0;
+async function translatePage() {
+  const run = ++trRun;
+  const els = [...app.querySelectorAll('[data-tr]')];
+  const target = lang();
+  const bar = $('#tr-bar');
+  if (!autoTranslate()) return trBar(bar && bar.hasAttribute('data-offer') ? 'offer' : null);
+  if (!els.length) return trBar(null);
+  if (state.view === 'received' && state.original.has(state.id)) return trBar('original');
+  const apply = () => {
+    const from = new Set();
+    for (const el of els) {
+      const hit = TR.lookup(el.dataset.tr, target);
+      if (!hit || sameLang(hit[1], target) || hit[0] === el.dataset.tr) continue;
+      el.textContent = hit[0];
+      el.lang = target;
+      from.add(hit[1]);
+    }
+    return from;
+  };
+  let from = apply();
+  const missing = els.filter((el) => !TR.lookup(el.dataset.tr, target)).map((el) => el.dataset.tr);
+  if (!missing.length) return trBar(from.size ? 'done' : null, from);
+  trBar('busy');
+  const failed = await TR.translate(missing, target);
+  if (run !== trRun || !els[0].isConnected) return; // the page changed meanwhile
+  from = apply();
+  trBar(failed ? 'failed' : from.size ? 'done' : null, from);
+}
+
 // Another tab changed the data (e.g. a link opened elsewhere): refresh.
 addEventListener('storage', (e) => {
-  if (!e.key || !e.key.startsWith('marzenia.') || state.editing) return;
+  if (!e.key || !e.key.startsWith('marzenia.') || e.key === 'marzenia.tr' || state.editing) return;
   if (e.key === 'marzenia.lang') applyLang();
   if (state.view === 'mine') renderMine();
   else if (state.view === 'received') renderReceived();
@@ -829,13 +909,22 @@ function chooseLanguage() {
     h('span', { lang: value === 'auto' ? null : value, dir: 'auto' }, label));
   return modal((done) => h('form', {
     class: 'lang-form',
-    onchange: (e) => done(e.target.value),
+    onchange: (e) => {
+      if (e.target.name !== 'translate') return done(e.target.value);
+      store.set('translate', e.target.checked);
+      rerender();
+    },
     onsubmit: (e) => { e.preventDefault(); done(null); },
   },
     h('h2', null, t('language')),
     option('auto', `${t('deviceLanguage')} (${I18N.STRINGS[deviceLang()].name})`),
     I18N.LANGS.map((code) => option(code, I18N.STRINGS[code].name)),
-    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-ghost' }, t('cancel'))))).then((choice) => {
+    h('div', { class: 'tr-setting' },
+      h('label', { class: 'lang-option' },
+        h('input', { type: 'checkbox', name: 'translate', checked: autoTranslate() }),
+        h('span', null, t('autoTranslate'))),
+      h('p', { class: 'hint' }, t('autoTranslateHint'))),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-ghost' }, t('close'))))).then((choice) => {
     if (!choice || choice === current) return;
     store.set('lang', choice);
     applyLang();

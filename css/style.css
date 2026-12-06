@@ -359,8 +359,9 @@ a { color: var(--red); }
   transform: translate(-50%, 20px);
   background: var(--green-900); color: var(--gold-soft);
   border: 1px solid rgba(212, 175, 55, .5);
-  padding: 9px 20px; border-radius: 999px;
-  font-size: 18px;
+  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box;
+  padding: 9px 20px; border-radius: 22px;
+  font-size: 18px; text-align: center;
   opacity: 0; pointer-events: none;
   transition: opacity .25s, transform .25s;
   z-index: 10;
@@ -465,6 +466,20 @@ html { -webkit-tap-highlight-color: transparent; }
 .lang-option:hover { background: #f8f3e4; }
 .lang-option:has(input:checked) { border-color: var(--gold); background: #fbf5e3; }
 .lang-option input { accent-color: var(--red); }
+
+/* automatic translation */
+.tr-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px;
+  margin: 0 0 14px;
+  font-style: italic; font-size: 16px; color: var(--ink-soft);
+}
+.tr-bar[hidden] { display: none; }
+.tr-bar .btn-link { font-style: italic; }
+.tr-icon { display: inline-flex; color: var(--gold); }
+.tr-icon svg { width: 16px; height: 16px; }
+.tr-by { opacity: .8; }
+.tr-setting { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eadfc2; }
+.tr-setting .hint { margin: 2px 12px 0; font-size: 15px; }
 
 /* Persian: Arabic letters must not be spaced apart, and Vazirmatn has no italics. */
 html[lang="fa"] body { line-height: 1.7; }

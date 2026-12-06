@@ -18,6 +18,8 @@ Ograniczenie: bez serwera nie ma wspólnego stanu — rezerwacje rozchodzą się
 
 Polski, English, Nederlands, Español, فارسی (od prawej do lewej). Aplikacja wybiera język urządzenia (inny niż te — polski); można go zmienić przyciskiem z globusem na górze. Teksty są w `js/i18n.js`; brakujące tłumaczenie zastępuje angielskie.
 
+**Tłumaczenie list.** Gość, którego aplikacja jest w innym języku niż lista, widzi „Przetłumacz życzenia”. Po włączeniu (także w okienku języka) listy od innych są tłumaczone automatycznie przez Tłumacza Google, z przyciskiem „Pokaż oryginał”. Do Google trafiają tylko teksty życzeń; tłumaczenia zostają w przeglądarce, więc działają też offline. Kod: `js/translate.js`.
+
 ## Uruchomienie
 
 Wystarczy otworzyć `index.html` w przeglądarce. Żeby wysyłać linki innym i instalować aplikację, trzeba ją umieścić w internecie, np. **GitHub Pages**: Settings → Pages → Deploy from a branch → wybierz gałąź i katalog `/ (root)`.
@@ -40,6 +42,7 @@ Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — otwar
 - `index.html`, `css/style.css` — wygląd (zieleń, biel, złoto, czerwień; EB Garamond)
 - `js/app.js` — aplikacja (listy, linki, rezerwacje)
 - `js/i18n.js` — teksty interfejsu we wszystkich językach
+- `js/translate.js` — automatyczne tłumaczenie życzeń (Tłumacz Google)
 - `js/tree.js` — delikatna choinka z lampkami w tle kartki
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline
 - `fonts/` — EB Garamond i Vazirmatn (perski), oba na SIL Open Font License: `OFL-EBGaramond.txt`, `OFL-Vazirmatn.txt`
