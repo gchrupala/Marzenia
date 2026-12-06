@@ -232,7 +232,7 @@ async function transferLink(list) {
   return `${baseUrl()}#e=${await encode(toPayload(withKey(list)))}`;
 }
 // A guest's link: the list plus every reservation this guest knows about
-// (with shared reservations, just the list: everyone reads them from Firebase).
+// (with shared reservations, just the list: everyone reads them from the relays).
 async function forwardLink(entry) {
   if (shared(entry)) return `${baseUrl()}#l=${await encode(toPayload({ ...entry.list, updatedAt: entry.list.u }))}`;
   const ids = new Set(entry.list.items.map((i) => i.id));
@@ -371,6 +371,7 @@ function go(hash) {
 }
 
 async function route() {
+  SYNC.stop();
   const hash = location.hash;
   let m;
   if ((m = hash.match(/^#([le])=(.+)$/))) return importLink(m[1], m[2]);
@@ -723,7 +724,7 @@ function showReceived(id) {
   state.id = id;
   renderReceived();
   scrollTo(0, 0);
-  pull();
+  if (shared(received()[id])) follow(received()[id]);
 }
 
 function renderReceived() {
@@ -818,35 +819,33 @@ async function setMark(it, s) {
     store.set('nameAsked', true);
     if (answer) store.set('name', answer);
   }
-  const entry = getReceived();
-  if (shared(entry)) {
-    let ok;
-    try {
-      ok = await SYNC.put(entry.list.k, it.id, { s, n: store.get('name', ''), g: guestId() }, s === 'r');
-    } catch { return toast(t('syncFailed')); }
-    if (!ok) { toast(t('takenMeanwhile')); return pull(); }
+  if (shared(getReceived())) {
+    // Everyone's notes decide who has it (onSync); someone may have been quicker.
+    if (!(await publishOwn((own) => { own.m[it.id] = [s, own.m[it.id]?.[1] || Date.now()]; }))) return;
+    if (!getReceived()?.own.m[it.id]) return;
+    renderReceived();
+    return toast(s === 'b' ? t('toastBought') : t('toastReservedShared'));
   }
   updateReceived((e) => { e.marks[it.id] = { s, mine: true }; });
-  toast(s === 'b' ? t('toastBought') : shared(entry) ? t('toastReservedShared') : t('toastReserved'));
+  toast(s === 'b' ? t('toastBought') : t('toastReserved'));
 }
 
-// Release a reservation for everyone (no-op for lists without shared reservations).
-async function release(it) {
-  const entry = getReceived();
-  if (!shared(entry)) return true;
-  try { await SYNC.remove(entry.list.k, it.id); return true; } catch { toast(t('syncFailed')); return false; }
+// Release my reservation, or mark someone else's out of date, for everyone.
+async function release(it, mine) {
+  if (!shared(getReceived())) return true;
+  return publishOwn((own) => { if (mine) delete own.m[it.id]; else own.x[it.id] = Date.now(); });
 }
 
 async function unmark(it, bought) {
   if (bought && !(await confirmModal(t('undoTitle'), t('undoText'), t('undoOk')))) return;
-  if (!(await release(it))) return;
+  if (!(await release(it, true))) return;
   updateReceived((e) => { delete e.marks[it.id]; });
   toast(t('released'));
 }
 
 async function clearOther(it) {
   if (!(await confirmModal(t('staleConfirmTitle'), t('staleConfirmText'), t('staleOk')))) return;
-  if (!(await release(it))) return;
+  if (!(await release(it, false))) return;
   updateReceived((e) => { delete e.marks[it.id]; });
 }
 
@@ -856,57 +855,72 @@ async function removeReceived() {
   go('#/');
 }
 
-// ---------- shared reservations (Firebase) ----------
+// ---------- shared reservations (public Nostr relays, see sync.js) ----------
 
 const SYNC = window.MarzeniaSync;
 const shared = (entry) => !!(entry && entry.list.k && SYNC.enabled());
-const sync = { ok: null }; // did the last attempt to read reservations work?
+const sync = { ok: null }; // does a relay answer?
 
-// Bring the open list's reservations up to date with everyone else's.
-let pulling = null;
-function pull() {
-  if (!pulling) pulling = doPull().finally(() => { pulling = null; });
-  return pulling;
-}
-async function doPull() {
-  const entry = getReceived();
-  if (state.view !== 'received' || !shared(entry)) return;
-  const { id, k } = entry.list;
-  const before = JSON.stringify([entry.marks, sync.ok]);
-  const me = guestId();
-  try {
-    const remote = await SYNC.load(k);
-    let e = received()[id];
-    if (!e) return;
-    if (e.synced !== k) {
-      // First time with shared reservations: share the ones made on this device before.
-      for (const [wish, m] of Object.entries(e.marks)) {
-        if (!m.mine || remote[wish] || !e.list.items.some((i) => i.id === wish)) continue;
-        const r = { s: m.s, n: store.get('name', ''), g: me };
-        if (await SYNC.put(k, wish, r, true).catch(() => false)) remote[wish] = r;
-      }
-      e = received()[id];
-      e.synced = k;
-    }
-    const known = new Set(e.list.items.map((i) => i.id));
-    e.marks = {};
-    for (const [wish, r] of Object.entries(remote)) {
-      if (!known.has(wish)) continue;
-      e.marks[wish] = r.g === me ? { s: r.s, mine: true } : { s: r.s, name: r.n, g: r.g, mine: false };
-    }
-    saveReceived(e);
-    sync.ok = true;
-  } catch {
-    sync.ok = false;
+// This device's own reservations of a list: { m: { wish: [status, time] }, x: { wish: time } }
+function ownOf(entry) {
+  if (!entry.own) {
+    // Reservations made on this device before they were shared.
+    entry.own = { m: {}, x: {} };
+    for (const [w, mk] of Object.entries(entry.marks)) if (mk.mine) entry.own.m[w] = [mk.s, Date.now()];
   }
-  const now = getReceived();
-  if (state.view === 'received' && state.id === id && now && JSON.stringify([now.marks, sync.ok]) !== before) renderReceived();
+  return entry.own;
+}
+function ownState(id) {
+  const e = received()[id];
+  const own = e ? ownOf(e) : { m: {}, x: {} };
+  return { n: store.get('name', ''), m: own.m, x: own.x };
 }
 
-// While a list is open, keep looking for other guests' reservations.
-setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
-addEventListener('online', () => pull());
+function follow(entry) {
+  const id = entry.list.id;
+  sync.ok = null;
+  SYNC.watch(entry.list.k, () => ownState(id), (res) => onSync(id, res));
+}
+
+// Everyone's reservations changed (or whether a relay answers).
+function onSync(id, { best, ok }) {
+  const e = received()[id];
+  if (!e) return;
+  const before = JSON.stringify([e.marks, sync.ok]);
+  const own = ownOf(e);
+  const me = SYNC.me();
+  let lost = false;
+  for (const w of Object.keys(own.m)) {
+    if (best[w] && best[w].p === me) continue;
+    delete own.m[w]; // someone reserved it earlier, or marked mine out of date
+    if (best[w]) lost = true;
+  }
+  const known = new Set(e.list.items.map((i) => i.id));
+  e.marks = {};
+  for (const [w, b] of Object.entries(best)) {
+    if (!known.has(w)) continue;
+    e.marks[w] = b.p === me ? { s: b.s, mine: true } : { s: b.s, name: b.n, g: b.p.slice(0, 16), mine: false };
+  }
+  if (ok !== null) sync.ok = ok;
+  saveReceived(e);
+  if (lost) { toast(t('takenMeanwhile')); SYNC.save(e.list.k); }
+  if (state.view === 'received' && state.id === id && JSON.stringify([e.marks, sync.ok]) !== before) renderReceived();
+}
+
+// Change this device's reservations and publish them; undone if no relay takes them.
+async function publishOwn(fn) {
+  const e = getReceived();
+  const own = ownOf(e);
+  const before = JSON.stringify(own);
+  fn(own);
+  saveReceived(e);
+  if (await SYNC.save(e.list.k)) return true;
+  const back = getReceived();
+  if (back) { back.own = JSON.parse(before); saveReceived(back); }
+  SYNC.refresh();
+  toast(t('syncFailed'));
+  return false;
+}
 
 // ---------- translation of a list (own or someone else's) ----------
 // Each list has a "Translation" choice at the top. Lists from others follow the last
