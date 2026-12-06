@@ -25,7 +25,11 @@
     <div class="topbar-actions">
     <button class="install-btn" type="button" id="install-btn" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Zainstaluj
+      <span id="install-label">Zainstaluj</span>
+    </button>
+    <button class="lang-btn" type="button" id="lang-btn" title="Język" aria-label="Język">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span id="lang-label">PL</span>
     </button>
     </div>
   </header>
@@ -42,6 +46,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <dialog class="modal" id="modal"></dialog>
 
+  <script src="js/i18n.js" defer></script>
   <script src="js/tree.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>

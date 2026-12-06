@@ -14,6 +14,10 @@ Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne but
 
 Ograniczenie: bez serwera nie ma wspólnego stanu — rezerwacje rozchodzą się tylko przez wysyłane linki.
 
+## Języki
+
+Polski, English, Nederlands, Español, فارسی (od prawej do lewej). Aplikacja wybiera język urządzenia (inny niż te — polski); można go zmienić przyciskiem z globusem na górze. Teksty są w `js/i18n.js`; brakujące tłumaczenie zastępuje angielskie.
+
 ## Uruchomienie
 
 Wystarczy otworzyć `index.html` w przeglądarce. Żeby wysyłać linki innym i instalować aplikację, trzeba ją umieścić w internecie, np. **GitHub Pages**: Settings → Pages → Deploy from a branch → wybierz gałąź i katalog `/ (root)`.
@@ -35,6 +39,7 @@ Działa offline. Po zmianie dowolnego pliku podbij `VERSION` w `sw.js` — otwar
 
 - `index.html`, `css/style.css` — wygląd (zieleń, biel, złoto, czerwień; EB Garamond)
 - `js/app.js` — aplikacja (listy, linki, rezerwacje)
+- `js/i18n.js` — teksty interfejsu we wszystkich językach
 - `js/tree.js` — delikatna choinka z lampkami w tle kartki
 - `sw.js`, `manifest.webmanifest`, `icons/` — instalacja i offline
-- `fonts/` — EB Garamond (SIL Open Font License, `OFL.txt`)
+- `fonts/` — EB Garamond i Vazirmatn (perski), oba na SIL Open Font License: `OFL-EBGaramond.txt`, `OFL-Vazirmatn.txt`

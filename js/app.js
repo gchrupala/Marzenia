@@ -40,6 +40,40 @@ const store = {
   set(key, v) { localStorage.setItem('marzenia.' + key, JSON.stringify(v)); },
 };
 
+// ---------- language ----------
+
+const I18N = window.MarzeniaI18N;
+const iso = I18N.iso;
+let T = I18N.STRINGS.pl;
+
+// The first device language the app has, e.g. 'nl' for nl-BE; Polish if none.
+function deviceLang() {
+  const wanted = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const tag of wanted) {
+    const code = String(tag).toLowerCase().split('-')[0];
+    if (I18N.STRINGS[code]) return code;
+  }
+  return I18N.DEFAULT;
+}
+const lang = () => { const p = store.get('lang', 'auto'); return I18N.STRINGS[p] ? p : deviceLang(); };
+
+// t('key', ...args): the text in the current language (English fills any gap).
+function t(key, ...args) {
+  const v = T[key];
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+function applyLang() {
+  const code = lang();
+  T = { ...I18N.STRINGS.en, ...I18N.STRINGS[code] };
+  document.documentElement.lang = code;
+  document.documentElement.dir = T.dir || 'ltr';
+  $('#install-label').textContent = t('install');
+  $('#lang-label').textContent = T.short;
+  $('#lang-btn').title = t('language');
+  $('#lang-btn').setAttribute('aria-label', t('language'));
+}
+
 function rid(bytes) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return b64u.enc(a);
@@ -168,7 +202,7 @@ function fromPayload(p) {
   }
   return {
     id: p.id,
-    title: str(p.t, 120) || 'Lista życzeń',
+    title: str(p.t, 120) || t('wishList'),
     owner: str(p.o, 60),
     u: Number.isFinite(p.u) ? p.u : 0,
     items,
@@ -198,11 +232,11 @@ async function forwardLink(entry) {
 
 let toastTimer;
 function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 function modal(build) {
@@ -218,7 +252,7 @@ function modal(build) {
   });
 }
 
-function confirmModal(title, body, ok, cancel = 'Anuluj') {
+function confirmModal(title, body, ok, cancel = t('cancel')) {
   return modal((done) => h('form', { onsubmit: (e) => { e.preventDefault(); done(true); } },
     h('h2', null, title),
     h('p', null, body),
@@ -229,38 +263,38 @@ function confirmModal(title, body, ok, cancel = 'Anuluj') {
 
 function askName() {
   return modal((done) => {
-    const input = h('input', { class: 'text-input', name: 'name', maxlength: '60', placeholder: 'np. Tomek', autocomplete: 'given-name' });
+    const input = h('input', { class: 'text-input', name: 'name', maxlength: '60', placeholder: t('askNamePlaceholder'), autocomplete: 'given-name', dir: 'auto' });
     return h('form', { onsubmit: (e) => { e.preventDefault(); done(input.value.trim()); } },
-      h('h2', null, 'Jak masz na imię?'),
-      h('p', null, 'Imię pojawi się przy Twoich rezerwacjach, gdy wyślesz link dalej — żeby nikt nie kupił tego samego.'),
+      h('h2', null, t('askNameTitle')),
+      h('p', null, t('askNameText')),
       input,
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => done(null) }, 'Anuluj'),
-        h('button', { type: 'submit', class: 'btn btn-primary' }, 'Dalej')));
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => done(null) }, t('cancel')),
+        h('button', { type: 'submit', class: 'btn btn-primary' }, t('next'))));
   });
 }
 
 async function copy(value, input) {
   try {
     await navigator.clipboard.writeText(value);
-    toast('Skopiowano ✦');
+    toast(t('copied'));
     return true;
   } catch {
     if (input) { input.focus(); input.select(); }
-    toast('Zaznaczono — skopiuj (Ctrl+C)');
+    toast(t('selectedCopy'));
     return false;
   }
 }
 
 // A box with a link that is built asynchronously (compression), plus copy/share buttons.
 function linkBox(makeLink, { shareTitle, onShared } = {}) {
-  const input = h('input', { class: 'text-input', value: 'Przygotowuję link…', readonly: true, onfocus: (e) => e.target.select() });
+  const input = h('input', { class: 'text-input', value: t('preparingLink'), readonly: true, dir: 'ltr', onfocus: (e) => e.target.select() });
   let link = null;
   const ready = makeLink().then((l) => { link = l; input.value = l; return l; });
   const copyBtn = h('button', {
     type: 'button', class: 'btn btn-gold',
     onclick: async () => { await ready; if (await copy(link, input)) onShared && onShared(); },
-  }, 'Kopiuj');
+  }, t('copy'));
   const shareBtn = navigator.share ? h('button', {
     type: 'button', class: 'btn btn-primary',
     onclick: async () => {
@@ -270,7 +304,7 @@ function linkBox(makeLink, { shareTitle, onShared } = {}) {
         onShared && onShared();
       } catch { /* cancelled */ }
     },
-  }, 'Udostępnij…') : null;
+  }, t('share')) : null;
   return [
     h('div', { class: 'copy-row' }, input, copyBtn),
     shareBtn ? h('div', { class: 'row', style: 'margin-top:10px' }, shareBtn) : null,
@@ -308,7 +342,7 @@ function autosize(el) {
 }
 
 const fileWarning = () => location.protocol === 'file:'
-  ? h('p', { class: 'banner' }, 'Aplikacja jest otwarta z pliku na dysku — taki link zadziała tylko na tym komputerze. Żeby wysyłać listy innym, umieść aplikację w internecie (np. GitHub Pages).')
+  ? h('p', { class: 'banner' }, t('fileWarning'))
   : null;
 
 // ---------- routing (everything after #) ----------
@@ -331,33 +365,33 @@ async function route() {
 addEventListener('hashchange', route);
 
 async function importLink(kind, data) {
-  mount(h('p', { class: 'loading' }, 'Otwieram listę…'));
+  mount(h('p', { class: 'loading' }, t('opening')));
   let payload, list;
   try {
     payload = await decode(decodeURIComponent(data));
     list = fromPayload(payload);
   } catch {
-    return showProblem('Ten link jest uszkodzony', 'Może skopiował się tylko kawałek? Poproś o link jeszcze raz.');
+    return showProblem(t('brokenTitle'), t('brokenText'));
   }
   const mine = myLists()[list.id];
 
   if (kind === 'e') {
     // Moving my own list to this device.
     if (mine && mine.updatedAt > list.u &&
-        !(await confirmModal('Masz tu nowszą wersję', 'Na tym urządzeniu ta lista była zmieniana później niż w linku. Zastąpić ją wersją z linku?', 'Zastąp', 'Zostaw moją'))) {
+        !(await confirmModal(t('newerTitle'), t('newerText'), t('replace'), t('keepMine')))) {
       return location.replace('#/edytuj/' + list.id);
     }
     saveMine({
       id: list.id, title: list.title, owner: list.owner,
       items: list.items, createdAt: mine?.createdAt || Date.now(), updatedAt: list.u || Date.now(), sharedAt: mine?.sharedAt || 0,
     });
-    toast('Lista jest na tym urządzeniu ✦');
+    toast(t('movedHere'));
     return location.replace('#/edytuj/' + list.id);
   }
 
   if (mine) {
     // My own list came back to me — open it for editing and ignore any reservations (no spoilers).
-    toast('To Twoja lista ✦');
+    toast(t('yourList'));
     return location.replace('#/edytuj/' + list.id);
   }
 
@@ -379,11 +413,11 @@ async function importLink(kind, data) {
 function showProblem(title, body) {
   state.view = null;
   mount(
-    h('p', { class: 'eyebrow' }, 'Ups'),
+    h('p', { class: 'eyebrow' }, t('oops')),
     h('h1', { class: 'title' }, title),
     h('p', { class: 'byline' }, body),
     ornament(),
-    h('a', { class: 'btn btn-primary', href: '#/' }, 'Na stronę główną'));
+    h('a', { class: 'btn btn-primary', href: '#/' }, t('home')));
 }
 
 // ---------- home ----------
@@ -391,66 +425,59 @@ function showProblem(title, body) {
 function showHome() {
   state.view = 'home';
   state.id = null;
-  document.title = 'Marzenia — listy życzeń na Święta';
+  document.title = t('docTitle');
   const mine = Object.values(myLists()).sort((a, b) => b.updatedAt - a.updatedAt);
   const others = Object.values(received()).sort((a, b) => b.openedAt - a.openedAt);
 
-  const name = h('input', { class: 'text-input', name: 'owner', maxlength: '60', value: store.get('name', ''), placeholder: 'np. Ania', autocomplete: 'given-name' });
-  const title = h('input', { class: 'text-input', name: 'title', maxlength: '120', placeholder: 'Moja lista życzeń' });
+  const name = h('input', { class: 'text-input', name: 'owner', maxlength: '60', value: store.get('name', ''), placeholder: t('namePlaceholder'), autocomplete: 'given-name', dir: 'auto' });
+  const title = h('input', { class: 'text-input', name: 'title', maxlength: '120', placeholder: t('defaultTitle'), dir: 'auto' });
 
   function create(e) {
     e.preventDefault();
     const owner = name.value.trim();
     if (owner) store.set('name', owner);
     const now = Date.now();
-    const list = { id: rid(6), title: title.value.trim() || 'Moja lista życzeń', owner, items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
+    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
     saveMine(list);
     state.focusNew = true;
     go('#/edytuj/' + list.id);
   }
 
-  const pasted = h('input', { class: 'text-input', inputmode: 'url', autocomplete: 'off', placeholder: 'Wklej link do listy', 'aria-label': 'Link do listy' });
+  const pasted = h('input', { class: 'text-input', inputmode: 'url', autocomplete: 'off', placeholder: t('pastePlaceholder'), 'aria-label': t('linkAria'), dir: 'auto' });
   function open(e) {
     e.preventDefault();
     const m = pasted.value.trim().match(/#([le])=([A-Za-z0-9_%-]+)/);
-    if (!m) { toast('To nie wygląda na link do listy'); return; }
+    if (!m) { toast(t('notALink')); return; }
     location.hash = `${m[1]}=${m[2]}`;
   }
 
   mount(
-    h('p', { class: 'eyebrow' }, `Boże Narodzenie ${new Date().getFullYear()}`),
+    h('p', { class: 'eyebrow' }, t('christmas', new Date().getFullYear())),
     h('h1', { class: 'home-title' }, 'Marzenia'),
-    h('p', { class: 'home-sub' }, 'Listy życzeń pod choinkę. Zapisz, czego pragniesz, i wyślij link bliskim.'),
+    h('p', { class: 'home-sub' }, t('homeSub')),
     ornament(),
     h('form', { class: 'create-form', onsubmit: create },
-      h('label', { class: 'field' }, h('span', null, 'Twoje imię'), name),
-      h('label', { class: 'field' }, h('span', null, 'Nazwa listy'), title),
-      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Stwórz listę ✦'))),
+      h('label', { class: 'field' }, h('span', null, t('yourName')), name),
+      h('label', { class: 'field' }, h('span', null, t('listName')), title),
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, t('create')))),
     mine.length ? [
-      h('h2', { class: 'section-title' }, 'Twoje listy'),
+      h('h2', { class: 'section-title' }, t('yourLists')),
       h('ul', { class: 'my-lists' }, mine.map((l) =>
         h('li', null,
-          h('a', { href: '#/edytuj/' + l.id }, l.title),
-          h('span', { class: 'who' }, `${l.items.length} ${plural(l.items.length, 'życzenie', 'życzenia', 'życzeń')}`))))
+          h('a', { href: '#/edytuj/' + l.id, dir: 'auto' }, l.title),
+          h('span', { class: 'who' }, t('wishes', l.items.length)))))
     ] : null,
     others.length ? [
-      h('h2', { class: 'section-title' }, 'Listy bliskich'),
+      h('h2', { class: 'section-title' }, t('othersLists')),
       h('ul', { class: 'my-lists' }, others.map((e) =>
         h('li', null,
-          h('a', { href: '#/lista/' + e.list.id }, e.list.title),
-          e.list.owner ? h('span', { class: 'who' }, e.list.owner) : null)))
+          h('a', { href: '#/lista/' + e.list.id, dir: 'auto' }, e.list.title),
+          e.list.owner ? h('span', { class: 'who', dir: 'auto' }, e.list.owner) : null)))
     ] : null,
-    h('h2', { class: 'section-title' }, 'Masz link do listy?'),
-    h('form', { class: 'open-link', onsubmit: open }, pasted, h('button', { type: 'submit', class: 'btn btn-gold' }, 'Otwórz')),
-    h('p', { class: 'hint', style: 'margin-top:28px;font-size:16px' },
-      'Wszystko zapisuje się tylko w tej przeglądarce. Nie ma kont ani serwera — lista podróżuje w linku.'),
+    h('h2', { class: 'section-title' }, t('haveLink')),
+    h('form', { class: 'open-link', onsubmit: open }, pasted, h('button', { type: 'submit', class: 'btn btn-gold' }, t('open'))),
+    h('p', { class: 'hint', style: 'margin-top:28px;font-size:16px' }, t('localNote')),
   );
-}
-
-function plural(n, one, few, many) {
-  if (n === 1) return one;
-  const d = n % 10, t = n % 100;
-  return d >= 2 && d <= 4 && (t < 12 || t > 14) ? few : many;
 }
 
 // ---------- my list (editing) ----------
@@ -469,7 +496,7 @@ function updateMine(fn) {
 function showMine(id) {
   if (!myLists()[id]) {
     if (received()[id]) return location.replace('#/lista/' + id);
-    return showProblem('Nie ma tu takiej listy', 'Ta lista nie jest zapisana na tym urządzeniu. Otwórz ją z linku „Przenieś na inne urządzenie”.');
+    return showProblem(t('notHereTitle'), t('notHereMine'));
   }
   if (state.view !== 'mine' || state.id !== id) Object.assign(state, { editing: null, preview: false });
   state.view = 'mine';
@@ -506,18 +533,18 @@ function ownerView(L) {
     const panel = $('.panel.attention');
     if (panel) {
       panel.classList.remove('attention');
-      panel.querySelector('.changed').textContent = 'Wysłane ✦ Po kolejnych zmianach wyślij link ponownie.';
+      panel.querySelector('.changed').textContent = t('sentUpdated');
     }
   };
 
   const title = h('textarea', {
-    class: 'title-input', rows: '1', maxlength: '120', 'aria-label': 'Nazwa listy', value: L.title,
+    class: 'title-input', rows: '1', maxlength: '120', 'aria-label': t('listName'), value: L.title, dir: 'auto',
     oninput: (e) => autosize(e.target),
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } },
-    onchange: (e) => updateMine((l) => { l.title = e.target.value.trim() || 'Moja lista życzeń'; }),
+    onchange: (e) => updateMine((l) => { l.title = e.target.value.trim() || t('defaultTitle'); }),
   });
   const owner = h('input', {
-    class: 'byline-input', maxlength: '60', placeholder: 'Twoje imię', 'aria-label': 'Twoje imię', value: L.owner,
+    class: 'byline-input', maxlength: '60', placeholder: t('yourName'), 'aria-label': t('yourName'), value: L.owner, dir: 'auto',
     size: String(Math.max(8, L.owner.length + 1)),
     oninput: (e) => { e.target.size = Math.max(8, e.target.value.length + 1); },
     onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
@@ -525,38 +552,37 @@ function ownerView(L) {
   });
 
   return [
-    h('p', { class: 'eyebrow' }, 'Lista życzeń'),
+    h('p', { class: 'eyebrow' }, t('wishList')),
     title,
-    h('p', { class: 'byline' }, 'od ', owner),
+    h('p', { class: 'byline' }, t('from') + ' ', owner),
     ornament(),
-    L.items.length ? null : h('p', { class: 'hint' },
-      'Pisz poniżej — jedno życzenie w linijce. Wklej link do konkretnej rzeczy albo po prostu opisz, czego chcesz, np. „czarne buty, rozmiar 42” — wtedy wybór należy do kupującego.'),
+    L.items.length ? null : h('p', { class: 'hint' }, t('emptyHint')),
     h('ol', { class: 'wishes' }, L.items.map((it, i) => state.editing === it.id ? editorItem(it) : ownerItem(it, i, L.items.length))),
     newWishLine(),
     h('section', { class: 'panel' + (changed ? ' attention' : '') },
-      h('h2', null, 'Wyślij bliskim'),
+      h('h2', null, t('sendTitle')),
       changed
-        ? h('p', { class: 'changed' }, 'Lista zmieniła się od ostatniego wysłania — wyślij link jeszcze raz, żeby bliscy widzieli nową wersję.')
-        : h('p', null, 'Cała lista jest zapisana w tym linku. Po każdej zmianie wyślij go ponownie.'),
+        ? h('p', { class: 'changed' }, t('changedText'))
+        : h('p', null, t('sendText')),
       fileWarning(),
       L.items.length
         ? linkBox(() => shareLink(L), { shareTitle: L.title, onShared: markShared })
-        : h('p', { class: 'empty' }, 'Najpierw dopisz jakieś życzenie.')),
+        : h('p', { class: 'empty' }, t('addFirst'))),
     h('details', { class: 'panel secret' },
-      h('summary', null, 'Przenieś na inne urządzenie'),
-      h('p', { style: 'margin-top:8px' }, 'Otwórz ten link na telefonie albo innym komputerze, żeby edytować tam tę listę. Urządzenia nie synchronizują się same — każde ma swoją kopię.'),
-      linkBox(() => transferLink(L), { shareTitle: `${L.title} (edycja)` })),
+      h('summary', null, t('moveTitle')),
+      h('p', { style: 'margin-top:8px' }, t('moveText')),
+      linkBox(() => transferLink(L), { shareTitle: t('editSuffix', L.title) })),
     h('div', { class: 'footer-links' },
-      h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = true; state.editing = null; renderMine(); scrollTo(0, 0); } }, 'Zobacz, jak widzą to goście'),
-      h('button', { type: 'button', class: 'btn-link', onclick: deleteList }, 'Usuń listę')),
+      h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = true; state.editing = null; renderMine(); scrollTo(0, 0); } }, t('previewLink')),
+      h('button', { type: 'button', class: 'btn-link', onclick: deleteList }, t('deleteList'))),
   ];
 }
 
 function itemMeta(it, forGuest) {
   return h('div', { class: 'wish-meta' },
     it.url
-      ? h('a', { class: 'wish-link', href: it.url, target: '_blank', rel: 'noopener noreferrer' }, `${domain(it.url)} ↗`)
-      : h('span', { class: 'wish-free' }, forGuest ? 'dowolny model — wybór należy do Ciebie' : 'dowolny model — wybór należy do kupującego'));
+      ? h('a', { class: 'wish-link', href: it.url, target: '_blank', rel: 'noopener noreferrer', dir: 'ltr' }, `${domain(it.url)} ↗`)
+      : h('span', { class: 'wish-free' }, forGuest ? t('freeGuest') : t('freeOwner')));
 }
 
 function ownerItem(it, i, n) {
@@ -568,23 +594,23 @@ function ownerItem(it, i, n) {
       class: 'wish-main',
       onclick: (e) => { if (!e.target.closest('a')) { state.editing = it.id; renderMine(); } },
     },
-      h('div', { class: 'wish-title' }, it.title),
-      it.note ? h('p', { class: 'wish-note' }, it.note) : null,
+      h('div', { class: 'wish-title', dir: 'auto' }, it.title),
+      it.note ? h('p', { class: 'wish-note', dir: 'auto' }, it.note) : null,
       itemMeta(it, false)),
     h('div', { class: 'wish-tools' },
-      tool('↑', 'Przesuń wyżej', () => move(i, -1), { disabled: i === 0 }),
-      tool('↓', 'Przesuń niżej', () => move(i, 1), { disabled: i === n - 1 }),
-      tool('✎', 'Edytuj', () => { state.editing = it.id; renderMine(); }),
-      tool('✕', 'Usuń', () => removeItem(it), { danger: true })),
+      tool('↑', t('moveUp'), () => move(i, -1), { disabled: i === 0 }),
+      tool('↓', t('moveDown'), () => move(i, 1), { disabled: i === n - 1 }),
+      tool('✎', t('edit'), () => { state.editing = it.id; renderMine(); }),
+      tool('✕', t('remove'), () => removeItem(it), { danger: true })),
   );
 }
 
 function editorItem(it) {
   let kind = it.url ? 'link' : 'idea';
-  const title = h('input', { name: 'title', maxlength: '200', required: true, value: it.title });
-  const url = h('input', { name: 'url', inputmode: 'url', placeholder: 'https://…', value: it.url });
-  const note = h('textarea', { name: 'note', maxlength: '1000', rows: '2', placeholder: 'rozmiar, kolor, cokolwiek pomoże…', value: it.note });
-  const urlField = h('label', { class: 'field' }, h('span', null, 'Link'), url);
+  const title = h('input', { name: 'title', maxlength: '200', required: true, value: it.title, dir: 'auto' });
+  const url = h('input', { name: 'url', inputmode: 'url', placeholder: 'https://…', value: it.url, dir: 'ltr' });
+  const note = h('textarea', { name: 'note', maxlength: '1000', rows: '2', placeholder: t('notesPlaceholder'), value: it.note, dir: 'auto' });
+  const urlField = h('label', { class: 'field' }, h('span', null, t('link')), url);
   const showKind = () => { urlField.hidden = kind !== 'link'; };
   showKind();
 
@@ -595,14 +621,14 @@ function editorItem(it) {
   function save(e) {
     e.preventDefault();
     const u = kind === 'link' ? cleanUrl(url.value) : '';
-    if (u === null) { toast('Niepoprawny link'); url.focus(); return; }
-    const t = str(title.value, 200);
-    if (!t) { toast('Życzenie musi mieć nazwę'); return; }
+    if (u === null) { toast(t('badLink')); url.focus(); return; }
+    const name = str(title.value, 200);
+    if (!name) { toast(t('needTitle')); return; }
     state.editing = null;
     state.focusNew = true;
     updateMine((l) => {
       const item = l.items.find((x) => x.id === it.id);
-      if (item) Object.assign(item, { title: t, url: u, note: text(note.value, 1000) });
+      if (item) Object.assign(item, { title: name, url: u, note: text(note.value, 1000) });
     });
   }
   const cancel = () => { state.editing = null; renderMine(); };
@@ -610,22 +636,22 @@ function editorItem(it) {
   return h('li', { class: 'wish editing', onkeydown: (e) => { if (e.key === 'Escape') cancel(); } },
     h('span', { class: 'wish-bullet', 'aria-hidden': 'true' }, '✦'),
     h('form', { class: 'editor', onsubmit: save },
-      h('div', { class: 'kind-switch', role: 'radiogroup', 'aria-label': 'Rodzaj życzenia' },
-        radio('link', 'Konkretna rzecz (link)'),
-        radio('idea', 'Pomysł — niech wybierze kupujący')),
-      h('label', { class: 'field' }, h('span', null, 'Co to jest?'), title),
+      h('div', { class: 'kind-switch', role: 'radiogroup', 'aria-label': t('kindAria') },
+        radio('link', t('kindLink')),
+        radio('idea', t('kindIdea'))),
+      h('label', { class: 'field' }, h('span', null, t('whatIsIt')), title),
       urlField,
-      h('label', { class: 'field' }, h('span', null, 'Uwagi'), note),
+      h('label', { class: 'field' }, h('span', null, t('notes')), note),
       h('div', { class: 'row' },
-        h('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Zapisz'),
-        h('button', { type: 'button', class: 'btn btn-ghost btn-small', onclick: cancel }, 'Anuluj'))));
+        h('button', { type: 'submit', class: 'btn btn-primary btn-small' }, t('save')),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-small', onclick: cancel }, t('cancel')))));
 }
 
 function newWishLine() {
   function add(input) {
     const value = input.value.trim();
     if (!value) return;
-    if (getMine().items.length >= 300) { toast('Lista jest pełna'); return; }
+    if (getMine().items.length >= 300) { toast(t('listFull')); return; }
     const m = value.match(URL_RE);
     const rest = m ? value.replace(m[0], '').replace(/\s+/g, ' ').replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, '') : value;
     const url = m ? cleanUrl(m[0]) || '' : '';
@@ -634,7 +660,7 @@ function newWishLine() {
     if (m && !rest) {
       // Name guessed from the link — open the editor so it can be corrected.
       state.editing = item.id;
-      toast('Dodano — popraw nazwę, jeśli trzeba');
+      toast(t('addedFix'));
     } else {
       state.focusNew = true;
     }
@@ -644,11 +670,11 @@ function newWishLine() {
     h('div', { class: 'new-wish' },
       h('span', { class: 'wish-bullet', 'aria-hidden': 'true' }, '+'),
       h('input', {
-        id: 'new-wish-input', maxlength: '2000', autocomplete: 'off', 'aria-label': 'Nowe życzenie',
-        placeholder: 'Napisz życzenie albo wklej link…',
+        id: 'new-wish-input', maxlength: '2000', autocomplete: 'off', 'aria-label': t('newWishAria'), dir: 'auto',
+        placeholder: t('newWishPlaceholder'),
         onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(e.target); } },
       })),
-    h('p', { class: 'new-wish-help' }, 'Enter dodaje. Kliknij życzenie, żeby dopisać szczegóły.'),
+    h('p', { class: 'new-wish-help' }, t('newWishHelp')),
   ];
 }
 
@@ -657,15 +683,15 @@ function move(i, d) {
 }
 
 async function removeItem(it) {
-  if (!(await confirmModal('Usunąć życzenie?', `„${it.title}” zniknie z listy.`, 'Usuń'))) return;
+  if (!(await confirmModal(t('deleteWishTitle'), t('deleteWishText', it.title), t('remove')))) return;
   updateMine((l) => { l.items = l.items.filter((x) => x.id !== it.id); });
-  toast('Usunięto');
+  toast(t('deleted'));
 }
 
 async function deleteList() {
-  if (!(await confirmModal('Usunąć całą listę?', 'Lista zniknie z tego urządzenia. Osoby, które dostały link, nadal będą ją miały.', 'Usuń listę'))) return;
+  if (!(await confirmModal(t('deleteListTitle'), t('deleteListText'), t('deleteList')))) return;
   deleteMine(state.id);
-  toast('Lista usunięta');
+  toast(t('listDeleted'));
   go('#/');
 }
 
@@ -675,7 +701,7 @@ function getReceived() { return received()[state.id]; }
 
 function showReceived(id) {
   if (myLists()[id]) return location.replace('#/edytuj/' + id);
-  if (!received()[id]) return showProblem('Nie ma tu takiej listy', 'Otwórz ją z linku, który dostałeś/aś.');
+  if (!received()[id]) return showProblem(t('notHereTitle'), t('notHereReceived'));
   state.view = 'received';
   state.id = id;
   renderReceived();
@@ -696,29 +722,28 @@ function guestView(L, entry) {
   const marks = entry ? entry.marks : {};
   const taken = items.filter((i) => marks[i.id]).length;
   const mineCount = items.filter((i) => marks[i.id]?.mine).length;
-  const who = L.owner || 'autor listy';
   return [
     preview ? h('div', { class: 'banner' },
-      'Tak zobaczą Twoją listę bliscy. ',
-      h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = false; renderMine(); } }, 'Wróć do edycji')) : null,
-    h('p', { class: 'eyebrow' }, 'Lista życzeń'),
-    h('h1', { class: 'title' }, L.title),
-    L.owner ? h('p', { class: 'byline' }, 'od ', L.owner) : null,
+      t('previewBanner') + ' ',
+      h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = false; renderMine(); } }, t('backToEdit'))) : null,
+    h('p', { class: 'eyebrow' }, t('wishList')),
+    h('h1', { class: 'title', dir: 'auto' }, L.title),
+    L.owner ? h('p', { class: 'byline' }, t('from') + ' ', h('bdi', null, L.owner)) : null,
     ornament(),
     items.length
-      ? h('p', { class: 'hint' }, `Kliknij „Kupię to”, żeby zarezerwować prezent. ${who} się nie dowie.`)
-      : h('p', { class: 'empty' }, 'Ta lista jest pusta.'),
+      ? h('p', { class: 'hint' }, t('guestHint', L.owner))
+      : h('p', { class: 'empty' }, t('emptyList')),
     h('ol', { class: 'wishes' }, items.map((it) => guestItem(it, marks[it.id], preview))),
     items.length && !preview ? h('p', { class: 'hint', style: 'margin-top:18px' },
-      taken === items.length ? 'Wszystko już zarezerwowane ✦' : `Zarezerwowane: ${taken} z ${items.length}`) : null,
+      taken === items.length ? t('allTaken') : t('takenCount', taken, items.length)) : null,
     !preview && items.length ? h('section', { class: 'panel' + (mineCount ? ' attention' : '') },
-      h('h2', null, 'Daj znać innym'),
-      h('p', null, `Twoje rezerwacje widzisz tylko Ty. Wyślij ten link pozostałym gościom — zobaczą, co już jest zajęte. Nie wysyłaj go osobie, której to lista${L.owner ? ` (${L.owner})` : ''} — to byłby spoiler.`),
+      h('h2', null, t('tellOthers')),
+      h('p', null, t('tellOthersText', L.owner)),
       fileWarning(),
-      linkBox(() => forwardLink(entry), { shareTitle: `${L.title} — rezerwacje` })) : null,
+      linkBox(() => forwardLink(entry), { shareTitle: t('reservationsSuffix', L.title) })) : null,
     !preview ? h('div', { class: 'footer-links' },
-      h('button', { type: 'button', class: 'btn-link', onclick: removeReceived }, 'Usuń z tego urządzenia'),
-      h('a', { class: 'btn-link', href: '#/' }, 'Stwórz własną listę')) : null,
+      h('button', { type: 'button', class: 'btn-link', onclick: removeReceived }, t('removeHere')),
+      h('a', { class: 'btn-link', href: '#/' }, t('createOwn'))) : null,
   ];
 }
 
@@ -726,26 +751,26 @@ function guestItem(it, m, preview) {
   const bought = m?.s === 'b';
   let claim;
   if (preview) {
-    claim = h('div', { class: 'claim' }, h('button', { type: 'button', class: 'btn btn-claim btn-small', disabled: true }, 'Kupię to'));
+    claim = h('div', { class: 'claim' }, h('button', { type: 'button', class: 'btn btn-claim btn-small', disabled: true }, t('buy')));
   } else if (!m) {
-    claim = h('div', { class: 'claim' }, h('button', { type: 'button', class: 'btn btn-claim btn-small', onclick: () => setMark(it, 'r') }, 'Kupię to'));
+    claim = h('div', { class: 'claim' }, h('button', { type: 'button', class: 'btn btn-claim btn-small', onclick: () => setMark(it, 'r') }, t('buy')));
   } else if (m.mine) {
     claim = h('div', { class: 'claim' },
-      h('span', { class: 'claim-status mine' + (bought ? ' done' : '') }, bought ? 'Prezent gotowy ✓ (Ty)' : 'Rezerwujesz to Ty'),
+      h('span', { class: 'claim-status mine' + (bought ? ' done' : '') }, bought ? t('mineBought') : t('mineReserved')),
       h('span', { class: 'claim-actions' },
-        bought ? null : h('button', { type: 'button', class: 'btn btn-gold btn-small', title: 'Kupione albo zrobione własnoręcznie', onclick: () => setMark(it, 'b') }, 'Gotowe ✓'),
-        h('button', { type: 'button', class: 'btn-link', onclick: () => unmark(it, bought) }, bought ? 'cofnij' : 'zwolnij')));
+        bought ? null : h('button', { type: 'button', class: 'btn btn-gold btn-small', title: t('doneTitle'), onclick: () => setMark(it, 'b') }, t('done')),
+        h('button', { type: 'button', class: 'btn-link', onclick: () => unmark(it, bought) }, bought ? t('undo') : t('release'))));
   } else {
     claim = h('div', { class: 'claim' },
       h('span', { class: 'claim-status' + (bought ? ' done' : '') },
-        (bought ? 'Prezent gotowy ✓' : 'Zarezerwowane') + (m.name ? ` · ${m.name}` : '')),
-      h('button', { type: 'button', class: 'btn-link', title: 'Jeśli ta rezerwacja jest nieaktualna', onclick: () => clearOther(it) }, 'nieaktualne?'));
+        (bought ? t('bought') : t('reserved')) + (m.name ? ' · ' + iso(m.name) : '')),
+      h('button', { type: 'button', class: 'btn-link', title: t('staleTitle'), onclick: () => clearOther(it) }, t('stale')));
   }
   return h('li', { class: 'wish' + (m && !preview ? ' claimed' : '') + (bought && !preview ? ' bought' : '') },
     h('span', { class: 'wish-bullet', 'aria-hidden': 'true' }, bought && !preview ? '✓' : '✦'),
     h('div', { class: 'wish-main' },
-      h('div', { class: 'wish-title' }, it.title),
-      it.note ? h('p', { class: 'wish-note' }, it.note) : null,
+      h('div', { class: 'wish-title', dir: 'auto' }, it.title),
+      it.note ? h('p', { class: 'wish-note', dir: 'auto' }, it.note) : null,
       itemMeta(it, true)),
     claim);
 }
@@ -766,22 +791,22 @@ async function setMark(it, s) {
     if (answer) store.set('name', answer);
   }
   updateReceived((e) => { e.marks[it.id] = { s, mine: true }; });
-  toast(s === 'b' ? 'Prezent gotowy! ✦' : 'Zarezerwowane ✦ Wyślij link dalej, żeby inni wiedzieli.');
+  toast(s === 'b' ? t('toastBought') : t('toastReserved'));
 }
 
 async function unmark(it, bought) {
-  if (bought && !(await confirmModal('Cofnąć?', 'Prezent wróci na listę jako wolny.', 'Cofnij'))) return;
+  if (bought && !(await confirmModal(t('undoTitle'), t('undoText'), t('undoOk')))) return;
   updateReceived((e) => { delete e.marks[it.id]; });
-  toast('Zwolnione');
+  toast(t('released'));
 }
 
 async function clearOther(it) {
-  if (!(await confirmModal('Rezerwacja nieaktualna?', 'Usuń ją tylko, jeśli wiesz, że ta osoba jednak tego nie kupi. Zmiana będzie tylko u Ciebie i w linkach, które wyślesz.', 'Usuń rezerwację'))) return;
+  if (!(await confirmModal(t('staleConfirmTitle'), t('staleConfirmText'), t('staleOk')))) return;
   updateReceived((e) => { delete e.marks[it.id]; });
 }
 
 async function removeReceived() {
-  if (!(await confirmModal('Usunąć z tego urządzenia?', 'Lista i Twoje rezerwacje znikną z tej przeglądarki. Możesz ją potem otworzyć z linku jeszcze raz.', 'Usuń'))) return;
+  if (!(await confirmModal(t('removeHereTitle'), t('removeHereText'), t('removeOk')))) return;
   deleteReceived(state.id);
   go('#/');
 }
@@ -789,10 +814,43 @@ async function removeReceived() {
 // Another tab changed the data (e.g. a link opened elsewhere): refresh.
 addEventListener('storage', (e) => {
   if (!e.key || !e.key.startsWith('marzenia.') || state.editing) return;
+  if (e.key === 'marzenia.lang') applyLang();
   if (state.view === 'mine') renderMine();
   else if (state.view === 'received') renderReceived();
   else if (state.view === 'home') showHome();
 });
+
+// ---------- language picker ----------
+
+function chooseLanguage() {
+  const current = store.get('lang', 'auto');
+  const option = (value, label) => h('label', { class: 'lang-option' },
+    h('input', { type: 'radio', name: 'lang', value, checked: current === value || (value === 'auto' && !I18N.STRINGS[current]) }),
+    h('span', { lang: value === 'auto' ? null : value, dir: 'auto' }, label));
+  return modal((done) => h('form', {
+    class: 'lang-form',
+    onchange: (e) => done(e.target.value),
+    onsubmit: (e) => { e.preventDefault(); done(null); },
+  },
+    h('h2', null, t('language')),
+    option('auto', `${t('deviceLanguage')} (${I18N.STRINGS[deviceLang()].name})`),
+    I18N.LANGS.map((code) => option(code, I18N.STRINGS[code].name)),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-ghost' }, t('cancel'))))).then((choice) => {
+    if (!choice || choice === current) return;
+    store.set('lang', choice);
+    applyLang();
+    rerender();
+  });
+}
+
+function rerender() {
+  if (state.view === 'mine') renderMine();
+  else if (state.view === 'received') renderReceived();
+  else route();
+}
+
+$('#lang-btn').addEventListener('click', chooseLanguage);
+applyLang();
 
 // ---------- tree ----------
 
@@ -813,7 +871,7 @@ addEventListener('beforeinstallprompt', (e) => {
 addEventListener('appinstalled', () => {
   installPrompt = null;
   installBtn.hidden = true;
-  toast('Zainstalowano ✦');
+  toast(t('installed'));
 });
 if (iOS && !standalone() && location.protocol !== 'file:') installBtn.hidden = false;
 
@@ -829,16 +887,16 @@ installBtn.addEventListener('click', async () => {
 });
 
 function iosInstallHelp() {
-  const shareIcon = h('span', { class: 'ios-share-icon', 'aria-label': 'ikona Udostępnij' });
+  const shareIcon = h('span', { class: 'ios-share-icon', 'aria-hidden': 'true' });
   shareIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v12M12 3l-4 4M12 3l4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return modal((done) => h('form', { onsubmit: (e) => { e.preventDefault(); done(true); } },
-    h('h2', null, 'Dodaj do ekranu początkowego'),
+    h('h2', null, t('iosTitle')),
     h('ol', { class: 'ios-steps' },
-      h('li', null, 'Stuknij ', shareIcon, ' „Udostępnij” w Safari.'),
-      h('li', null, 'Wybierz „Do ekranu początkowego”.'),
-      h('li', null, 'Stuknij „Dodaj”.')),
-    h('p', null, 'Aplikacja na iPhonie ma osobną pamięć. Swoją listę przeniesiesz do niej linkiem „Przenieś na inne urządzenie”, wklejonym na stronie głównej.'),
-    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Rozumiem'))));
+      h('li', null, t('iosStep1a') + ' ', shareIcon, ' ' + t('iosStep1b')),
+      h('li', null, t('iosStep2')),
+      h('li', null, t('iosStep3'))),
+    h('p', null, t('iosNote')),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, t('gotIt')))));
 }
 
 // Offline support; new versions install and reload by themselves (see sw.js).

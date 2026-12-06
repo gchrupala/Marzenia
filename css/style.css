@@ -24,6 +24,11 @@
   src: url(../fonts/eb-garamond-latin-600-normal.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/* Vazirmatn (SIL OFL, fonts/OFL-Vazirmatn.txt): Persian letters and digits only. */
+@font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url(../fonts/vazirmatn-arabic.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+
 /* ---------- palette ---------- */
 :root {
   --green-950: #071f16;
@@ -40,7 +45,7 @@
   --ink: #1e2722;
   --ink-soft: #5b655f;
   --rule: #ece6d6;
-  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --serif: "EB Garamond", "Vazirmatn", Garamond, "Times New Roman", serif;
 }
 
 * { box-sizing: border-box; }
@@ -247,7 +252,7 @@ a { color: var(--red); }
 }
 .new-wish input:focus { border-bottom-color: var(--gold-soft); }
 .new-wish input::placeholder { color: #a9aea8; font-style: italic; }
-.new-wish-help { margin: 0 0 0 38px; font-size: 16px; color: var(--ink-soft); font-style: italic; }
+.new-wish-help { margin: 0; margin-inline-start: 38px; font-size: 16px; color: var(--ink-soft); font-style: italic; }
 
 /* inline editor */
 .editor {
@@ -305,7 +310,7 @@ a { color: var(--red); }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* claim area */
-.claim { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-top: 2px; text-align: right; }
+.claim { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-top: 2px; text-align: end; }
 .claim-status { font-size: 16px; font-style: italic; color: var(--ink-soft); }
 .claim-status.mine { color: var(--green-ink); }
 .claim-status.done { color: var(--gold-ink); font-style: normal; }
@@ -330,7 +335,7 @@ a { color: var(--red); }
 .banner {
   margin: 0 0 22px;
   padding: 10px 14px;
-  border-left: 3px solid var(--gold);
+  border-inline-start: 3px solid var(--gold);
   background: #fbf6e6;
   font-size: 17px;
 }
@@ -385,10 +390,10 @@ a { color: var(--red); }
   .home-title { font-size: 48px; }
   .wish { grid-template-columns: 22px 1fr; }
   .wish-title, .new-wish input { font-size: 21px; }
-  .claim { grid-column: 2; align-items: flex-start; text-align: left; }
-  .wish-tools { grid-column: 2; justify-content: flex-start; margin-left: -8px; }
+  .claim { grid-column: 2; align-items: flex-start; text-align: start; }
+  .wish-tools { grid-column: 2; justify-content: flex-start; margin-inline-start: -8px; }
   .new-wish { grid-template-columns: 22px 1fr; }
-  .new-wish-help { margin-left: 32px; }
+  .new-wish-help { margin-inline-start: 32px; }
   .copy-row { flex-direction: column; }
 }
 
@@ -413,15 +418,15 @@ html { -webkit-tap-highlight-color: transparent; }
   font-size: 17px;
   cursor: pointer;
 }
-.install-btn:hover { background: rgba(212, 175, 55, .15); }
+.install-btn:hover, .lang-btn:hover { background: rgba(212, 175, 55, .15); }
 .install-btn svg { width: 18px; height: 18px; }
 .install-btn[hidden] { display: none; }
 
 
-.banner.offline { border-left-color: var(--red); }
+.banner.offline { border-inline-start-color: var(--red); }
 .open-link { display: flex; gap: 8px; max-width: 460px; }
 .open-link input { flex: 1; min-width: 0; }
-.ios-steps { margin: 0; padding-left: 22px; color: var(--ink); font-size: 18px; }
+.ios-steps { margin: 0; padding-inline-start: 22px; color: var(--ink); font-size: 18px; }
 .ios-steps li { margin: 4px 0; }
 .ios-share-icon { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; color: #2f7cf6; }
 
@@ -436,3 +441,32 @@ html { -webkit-tap-highlight-color: transparent; }
 .panel.attention { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, .15); }
 .panel .changed { color: var(--red); }
 .panel .banner { margin: 0 0 12px; }
+
+/* ---------- languages ---------- */
+.lang-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, .5);
+  background: rgba(7, 31, 22, .35);
+  color: var(--gold-soft);
+  font-size: 16px; letter-spacing: .06em;
+  cursor: pointer;
+}
+.lang-btn svg { width: 18px; height: 18px; }
+.lang-form { gap: 6px !important; }
+.lang-form h2 { margin-bottom: 6px !important; }
+.lang-option {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid transparent; border-radius: 6px;
+  font-size: 19px; cursor: pointer;
+}
+.lang-option:hover { background: #f8f3e4; }
+.lang-option:has(input:checked) { border-color: var(--gold); background: #fbf5e3; }
+.lang-option input { accent-color: var(--red); }
+
+/* Persian: Arabic letters must not be spaced apart, and Vazirmatn has no italics. */
+html[lang="fa"] body { line-height: 1.7; }
+html[lang="fa"] .paper-content *, html[lang="fa"] .modal *, html[lang="fa"] .toast { letter-spacing: 0 !important; font-style: normal !important; }
+html[lang="fa"] .title, html[lang="fa"] .title-input, html[lang="fa"] .home-title { line-height: 1.35; }
