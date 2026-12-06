@@ -85,7 +85,8 @@ function guestId() {
   return g;
 }
 
-// My own lists: id -> { id, title, owner, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt }
+// My own lists: id -> { id, title, owner, lg, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt }
+// (lg: the language the list is written in — the app's language when it was made)
 const myLists = () => store.get('lists', {});
 function saveMine(list) {
   const all = myLists();
@@ -214,8 +215,8 @@ function fromPayload(p) {
 const baseUrl = () => location.href.split('#')[0];
 
 async function shareLink(list) {
-  // The owner writes in the app's language: guests in other languages are offered a translation.
-  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: lang() }))}`;
+  // Guests whose app is in another language are offered a translation.
+  return `${baseUrl()}#l=${await encode(toPayload({ ...list, lg: list.lg || lang() }))}`;
 }
 async function transferLink(list) {
   return `${baseUrl()}#e=${await encode(toPayload(list))}`;
@@ -385,7 +386,7 @@ async function importLink(kind, data) {
       return location.replace('#/edytuj/' + list.id);
     }
     saveMine({
-      id: list.id, title: list.title, owner: list.owner,
+      id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '',
       items: list.items, createdAt: mine?.createdAt || Date.now(), updatedAt: list.u || Date.now(), sharedAt: mine?.sharedAt || 0,
     });
     toast(t('movedHere'));
@@ -440,7 +441,7 @@ function showHome() {
     const owner = name.value.trim();
     if (owner) store.set('name', owner);
     const now = Date.now();
-    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
+    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, lg: lang(), items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
     saveMine(list);
     state.focusNew = true;
     go('#/edytuj/' + list.id);
@@ -517,6 +518,7 @@ function renderMine() {
   const keepNewFocus = (active && active.id === 'new-wish-input') || state.focusNew;
   const draft = $('#new-wish-input')?.value || '';
   mount(state.preview ? guestView(L, null) : ownerView(L));
+  if (state.preview) translatePage();
   document.querySelectorAll('.title-input').forEach(autosize);
   const input = $('#new-wish-input');
   if (input) {
@@ -732,10 +734,10 @@ function guestView(L, entry) {
       t('previewBanner') + ' ',
       h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = false; renderMine(); } }, t('backToEdit'))) : null,
     h('p', { class: 'eyebrow' }, t('wishList')),
-    preview ? h('h1', { class: 'title', dir: 'auto' }, L.title) : translatable(h('h1', { class: 'title', dir: 'auto' }, L.title), L),
+    translatable(h('h1', { class: 'title', dir: 'auto' }, L.title), L),
     L.owner ? h('p', { class: 'byline' }, t('from') + ' ', h('bdi', null, L.owner)) : null,
     ornament(),
-    preview ? null : h('p', { class: 'tr-bar', id: 'tr-bar', hidden: true, 'data-offer': !!L.lg && !sameLang(L.lg, lang()) }),
+    h('p', { class: 'tr-bar', id: 'tr-bar', hidden: true, 'data-offer': !sameLang(L.lg, lang()) }),
     items.length
       ? h('p', { class: 'hint' }, t('guestHint', L.owner))
       : h('p', { class: 'empty' }, t('emptyList')),
@@ -754,7 +756,7 @@ function guestView(L, entry) {
 }
 
 function guestItem(it, m, preview, L) {
-  const tr = (el) => (preview ? el : translatable(el, L));
+  const tr = (el) => translatable(el, L);
   const bought = m?.s === 'b';
   let claim;
   if (preview) {
@@ -836,27 +838,32 @@ function translatable(el, L) {
 
 const GLOBE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
+function globe() {
+  const icon = h('span', { class: 'tr-icon', 'aria-hidden': 'true' });
+  icon.innerHTML = GLOBE;
+  return icon;
+}
+
 // The line above a received list: offer, progress, or "translated · show original".
 function trBar(st, from) {
   const bar = $('#tr-bar');
   if (!bar) return;
   const btn = (label, onclick) => h('button', { type: 'button', class: 'btn-link', onclick }, label);
   const parts = {
-    offer: [btn(t('translateOffer'), () => {
+    offer: [h('button', { type: 'button', class: 'btn btn-small tr-offer', onclick: () => {
       store.set('translate', true);
       toast(t('translateOn'));
       translatePage();
-    }), h('span', { class: 'tr-by' }, ' · ' + t('byGoogle'))],
-    busy: [t('translating')],
-    done: [t('translatedFrom', [...(from || [])].map(langName).join(t('listSep'))) + ' · ',
-      btn(t('showOriginal'), () => { state.original.add(state.id); renderReceived(); })],
-    original: [btn(t('showTranslation'), () => { state.original.delete(state.id); renderReceived(); })],
-    failed: [t('translateFailed') + ' ', btn(t('retry'), translatePage)],
+    } }, globe(), t('translateOffer')), h('span', { class: 'tr-by' }, t('byGoogle'))],
+    busy: [globe(), t('translating')],
+    done: [globe(), t('translatedFrom', [...(from || [])].map(langName).join(t('listSep'))) + ' · ',
+      btn(t('showOriginal'), () => { state.original.add(state.id); rerender(); })],
+    original: [globe(), btn(t('showTranslation'), () => { state.original.delete(state.id); rerender(); })],
+    same: [globe(), t('alreadyYourLanguage')],
+    failed: [globe(), t('translateFailed') + ' ', btn(t('retry'), translatePage)],
   }[st];
   bar.hidden = !parts;
-  const icon = h('span', { class: 'tr-icon', 'aria-hidden': 'true' });
-  icon.innerHTML = GLOBE;
-  bar.replaceChildren(...(parts ? [icon, ...parts] : []));
+  bar.replaceChildren(...(parts || []));
 }
 
 // Show the translations of everything marked translatable on the page: known ones at
@@ -869,7 +876,7 @@ async function translatePage() {
   const bar = $('#tr-bar');
   if (!autoTranslate()) return trBar(bar && bar.hasAttribute('data-offer') ? 'offer' : null);
   if (!els.length) return trBar(null);
-  if (state.view === 'received' && state.original.has(state.id)) return trBar('original');
+  if (state.original.has(state.id) && bar) return trBar('original');
   const apply = () => {
     const from = new Set();
     for (const el of els) {
@@ -881,14 +888,32 @@ async function translatePage() {
     }
     return from;
   };
+  const finish = (failed, from) => {
+    if (failed) return trBar('failed');
+    if (from.size) return trBar('done', from);
+    learnLanguage(els, target);
+    trBar(bar && bar.hasAttribute('data-offer') ? 'same' : null);
+  };
   let from = apply();
   const missing = els.filter((el) => !TR.lookup(el.dataset.tr, target)).map((el) => el.dataset.tr);
-  if (!missing.length) return trBar(from.size ? 'done' : null, from);
+  if (!missing.length) return finish(0, from);
   trBar('busy');
   const failed = await TR.translate(missing, target);
   if (run !== trRun || !els[0].isConnected) return; // the page changed meanwhile
-  from = apply();
-  trBar(failed ? 'failed' : from.size ? 'done' : null, from);
+  finish(failed, apply());
+}
+
+// A list from an older link does not say its language: once Google Translate finds
+// it is written in the app's language, stop offering to translate it.
+function learnLanguage(els, target) {
+  if (!els.every((el) => sameLang(TR.lookup(el.dataset.tr, target)?.[1], target))) return;
+  if (state.view === 'received') {
+    const entry = getReceived();
+    if (entry && !entry.list.lg) { entry.list.lg = target; saveReceived(entry); }
+  } else if (state.view === 'mine') {
+    const all = myLists();
+    if (all[state.id] && !all[state.id].lg) { all[state.id].lg = target; store.set('lists', all); }
+  }
 }
 
 // Another tab changed the data (e.g. a link opened elsewhere): refresh.

@@ -475,9 +475,16 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 .tr-bar[hidden] { display: none; }
 .tr-bar .btn-link { font-style: italic; }
-.tr-icon { display: inline-flex; color: var(--gold); }
+.tr-icon { display: inline-flex; color: var(--gold); margin-inline-end: 2px; }
 .tr-icon svg { width: 16px; height: 16px; }
-.tr-by { opacity: .8; }
+.tr-offer {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-style: normal; color: var(--green-ink);
+  border-color: var(--gold); background: #fbf5e3;
+}
+.tr-offer:hover { background: var(--gold); color: var(--green-900); }
+.tr-offer:hover .tr-icon { color: inherit; }
+.tr-by { font-size: 14px; opacity: .8; margin-inline-start: 4px; }
 .tr-setting { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eadfc2; }
 .tr-setting .hint { margin: 2px 12px 0; font-size: 15px; }
 
