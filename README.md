@@ -1,6 +1,6 @@
 # Marzenia ✦
 
-Listy życzeń na różne okazje — Mikołajki, Boże Narodzenie, Nowruz, urodziny — czysta aplikacja HTML, bez serwera i bez kont.
+Listy życzeń na różne okazje — Mikołajki, Boże Narodzenie, Noruz, urodziny — czysta aplikacja HTML, bez serwera i bez kont.
 
 Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne buty, rozmiar 42”) i wysyłasz bliskim link. **Cała lista jest zapisana w linku** (skompresowana, po znaku `#`), a wszystko inne — w przeglądarce. Późniejsze zmiany listy i rezerwacje docierają do wszystkich same (patrz niżej).
 
@@ -17,11 +17,11 @@ Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne but
 
 ## Okazje
 
-Lista jest na jedną lub więcej okazji: Mikołajki (6 grudnia; po niderlandzku Sinterklaas), Boże Narodzenie (24 grudnia), Nowruz (20 marca) i urodziny (z datą albo bez). Okazje wybiera się przy tworzeniu listy i zmienia pod tytułem; jadą w linku razem z listą (`oc`, data urodzin `bd`). Listy sprzed okazji to listy bożonarodzeniowe.
+Lista jest na jedną lub więcej okazji: Mikołajki (6 grudnia; po niderlandzku Sinterklaas), Boże Narodzenie (24 grudnia), Noruz (20 marca) i urodziny (z datą albo bez). Okazje wybiera się przy tworzeniu listy i zmienia pod tytułem; jadą w linku razem z listą (`oc`, data urodzin `bd`). Listy sprzed okazji to listy bożonarodzeniowe.
 
 **Wygląd zależy od okazji.** Każda ma swoje kolory i swój obrazek w tle kartki: choinka z lampkami; but z prezentami w padającym śniegu; sabzeh, kwitnący migdałowiec, jabłko i złota rybka; tort ze świeczkami, balony i konfetti. Lista na kilka okazji wygląda jak najbliższa z nich (urodziny bez daty — na końcu). Strona główna ubiera się na święto, które się zbliża (kilka tygodni przed), a poza tym na urodziny.
 
-**W sam dzień** na górze kartki pojawiają się życzenia („Sto lat, Ania!”, „Wesołych Świąt!”…), a po stronie spada konfetti (urodziny), śnieg (Mikołajki, Boże Narodzenie) albo płatki kwiatów (pierwsze dni Nowruz). Kliknięcie życzeń — jeszcze raz. W dniu urodzin z własnej listy także strona główna jest urodzinowa. Kto ma w systemie ograniczone animacje, nie zobaczy spadających rzeczy.
+**W sam dzień** na górze kartki pojawiają się życzenia („Sto lat, Ania!”, „Wesołych Świąt!”…), a po stronie spada konfetti (urodziny), śnieg (Mikołajki, Boże Narodzenie) albo płatki kwiatów (pierwsze dni Noruz). Kliknięcie życzeń — jeszcze raz. W dniu urodzin z własnej listy także strona główna jest urodzinowa. Kto ma w systemie ograniczone animacje, nie zobaczy spadających rzeczy.
 
 ## Języki
 
