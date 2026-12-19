@@ -74,6 +74,164 @@ function applyLang() {
   $('#lang-btn').setAttribute('aria-label', t('language'));
 }
 
+// ---------- occasions ----------
+// A list is for one or more occasions; the app takes on the look of the nearest one.
+// m/d: the day; grace: days after it that still count; lead: days before it from which
+// the home page dresses up for it (outside those weeks it wears the birthday look);
+// fest: days from the day on with a greeting and confetti, snow or petals (party.js).
+const OCC = {
+  mikolaj: { m: 12, d: 6, grace: 1, fest: 0, lead: 35, emoji: '🎅', color: '#0f2142', orn: '❄ ✦ ❄' },
+  xmas: { m: 12, d: 24, grace: 2, fest: 2, lead: 40, emoji: '🎄', color: '#0d3a2a', orn: '✦ ❦ ✦' },
+  nowruz: { m: 3, d: 20, grace: 13, fest: 3, lead: 45, emoji: '🌱', color: '#0a4a4c', orn: '✿ ❦ ✿' },
+  bday: { grace: 1, fest: 0, emoji: '🎂', color: '#321a52', orn: '✦ ❀ ✦' },
+};
+const OCC_CODES = Object.keys(OCC);
+const BD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/; // a birthday: MM-DD
+
+// Lists made before there were occasions are Christmas lists.
+const occOf = (L) => (L.occ && L.occ.length ? L.occ : ['xmas']);
+const occName = (code) => t('occ_' + code);
+
+// The next time an occasion comes: { day, days } — days away, 0 while it lasts.
+// null for a birthday without a date.
+function nextDay(code, bd) {
+  let { m, d } = OCC[code];
+  if (code === 'bday') {
+    if (!BD_RE.test(bd || '')) return null;
+    [m, d] = bd.split('-').map(Number);
+  }
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let y = today.getFullYear() - 1; ; y++) {
+    const day = new Date(y, m - 1, d);
+    if (new Date(y, m - 1, d + OCC[code].grace) >= today) {
+      const days = Math.round((day - today) / 864e5);
+      return { day, days: Math.max(0, days), since: Math.max(0, -days) };
+    }
+  }
+}
+// Is it the day itself (or one of the first days of a holiday)?
+function isTheDay(code, bd) {
+  const n = nextDay(code, bd);
+  return !!n && n.days === 0 && n.since <= OCC[code].fest;
+}
+
+// The look of a list: its nearest occasion (a birthday without a date comes last).
+function lookOf(occ, bd) {
+  let best = occ[0], min = Infinity;
+  for (const c of occ) {
+    const n = nextDay(c, bd);
+    const days = n ? n.days : 999;
+    if (days < min) { min = days; best = c; }
+  }
+  return OCC[best] ? best : 'xmas';
+}
+const listLook = (L) => lookOf(occOf(L), L.bd);
+
+// The look of the home page: a birthday on one of my lists today, a holiday
+// coming soon, otherwise birthdays.
+function seasonLook() {
+  if (Object.values(myLists()).some((l) => occOf(l).includes('bday') && isTheDay('bday', l.bd))) return 'bday';
+  let best = 'bday', min = Infinity;
+  for (const c of OCC_CODES) {
+    if (!OCC[c].lead) continue;
+    const { days } = nextDay(c);
+    if (days <= OCC[c].lead && days < min) { min = days; best = c; }
+  }
+  return best;
+}
+
+// Colours (css: html[data-occ]) and the picture behind the sheet (motifs.js).
+let look = null;
+function setLook(code) {
+  if (look === code) return;
+  look = code;
+  document.documentElement.dataset.occ = code;
+  $('meta[name="theme-color"]').setAttribute('content', OCC[code].color);
+  $('#motif').innerHTML = window.MarzeniaMotifs.svg(code);
+}
+
+// On the day: a greeting at the top of the sheet, and confetti (snow, petals) once per
+// opened page; clicking the greeting brings more.
+let partyKey = '';
+function festive(code, bd, name) {
+  if (!isTheDay(code, bd)) return null;
+  const key = `${state.view}/${state.id}/${code}`;
+  if (key !== partyKey) {
+    partyKey = key;
+    setTimeout(() => window.MarzeniaParty.start(code), 350);
+  }
+  return h('button', { type: 'button', class: 'festive', title: t('greetAgain'), onclick: () => window.MarzeniaParty.start(code) },
+    t('greet_' + code, name || ''));
+}
+
+function dateFormat(opts) {
+  try { return new Intl.DateTimeFormat(lang() + '-u-ca-gregory', opts); } catch { return new Intl.DateTimeFormat('en', opts); }
+}
+function dayMonth(bd) {
+  const [m, d] = bd.split('-').map(Number);
+  return dateFormat({ day: 'numeric', month: 'long' }).format(new Date(2000, m - 1, d));
+}
+// "Birthday, 14 May · Christmas"
+function occLine(L) {
+  return occOf(L).map((c) => (c === 'bday' && L.bd ? occName(c) + t('listSep') + dayMonth(L.bd) : occName(c))).join(' · ');
+}
+// On the home page: "Christmas 2026"; "Nowruz 1406" in Persian.
+function seasonTitle(code) {
+  if (code === 'bday') return t('wishLists');
+  let y = nextDay(code).day.getFullYear();
+  if (code === 'nowruz' && lang() === 'fa') y -= 621; // the Persian year Nowruz begins
+  return t('season', occName(code), y);
+}
+
+const OCC_ICONS = {
+  mikolaj: '<path d="M5.5 16.5h11a2 2 0 0 1 0 4h-11a2 2 0 0 1 0-4z"/><path d="M6 16.5C7 11 10 6.5 15 5.5c2.2-.4 3.6 1.2 4 3.2M16 16.5c0-3 .4-5.4 1.6-7.4"/><circle cx="19.2" cy="10.4" r="1.7"/>',
+  xmas: '<path d="M12 3l4.5 5.5H14l4 5h-2.8l4.3 5h-15l4.3-5H6l4-5H7.5z"/><path d="M12 18.5v3"/>',
+  nowruz: '<path d="M4 13.5h16c-.6 4-3.8 6.5-8 6.5s-7.4-2.5-8-6.5z"/><path d="M12 13.5V4.5M12 13.5c0-3-1.5-5.5-4-7M12 13.5c0-3 1.5-5.5 4-7M8.5 13.5c-.3-2-1.3-3.4-3-4.3M15.5 13.5c.3-2 1.3-3.4 3-4.3"/>',
+  bday: '<path d="M4.5 20.5h15v-7a1.5 1.5 0 0 0-1.5-1.5H6a1.5 1.5 0 0 0-1.5 1.5z"/><path d="M4.5 15.5c1.25 1.2 2.5 1.2 3.75 0s2.5-1.2 3.75 0 2.5 1.2 3.75 0 2.5-1.2 3.75 0M8 12V9M12 12V9M16 12V9"/><path d="M8 6.8c-.8-.6-.8-1.6 0-2.8.8 1.2.8 2.2 0 2.8zM12 6.8c-.8-.6-.8-1.6 0-2.8.8 1.2.8 2.2 0 2.8zM16 6.8c-.8-.6-.8-1.6 0-2.8.8 1.2.8 2.2 0 2.8z"/>',
+};
+function occIcon(code) {
+  const el = h('span', { class: 'occ-icon', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${OCC_ICONS[code]}</svg>`;
+  return el;
+}
+
+// Chips for the occasions (at least one) and, for a birthday, its day and month.
+// onChange(occ, bd) after every change; bd is '' until both day and month are chosen.
+function occPicker(occ, bd, onChange) {
+  let sel = [...occ];
+  let [mm, dd] = BD_RE.test(bd || '') ? bd.split('-').map(Number) : [0, 0];
+  const emit = () => onChange([...sel], mm && dd ? `${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}` : '');
+  const dayNum = dateFormat({ day: 'numeric' });
+  const monthName = dateFormat({ month: 'long' });
+  const day = h('select', { class: 'occ-select', name: 'bd-day', 'aria-label': t('day'), onchange: pickDate },
+    h('option', { value: '0' }, t('day')),
+    Array.from({ length: 31 }, (_, i) => h('option', { value: String(i + 1), selected: dd === i + 1 }, dayNum.format(new Date(2000, 0, i + 1)))));
+  const month = h('select', { class: 'occ-select', name: 'bd-month', 'aria-label': t('month'), onchange: pickDate },
+    h('option', { value: '0' }, t('month')),
+    Array.from({ length: 12 }, (_, i) => h('option', { value: String(i + 1), selected: mm === i + 1 }, monthName.format(new Date(2000, i, 1)))));
+  function pickDate() {
+    mm = +month.value;
+    dd = +day.value;
+    const last = mm ? new Date(2000, mm, 0).getDate() : 31;
+    if (dd > last) { dd = last; day.value = String(dd); }
+    emit();
+  }
+  const date = h('div', { class: 'occ-date', hidden: !sel.includes('bday') }, h('span', null, t('bdDate')), day, month);
+  const chips = OCC_CODES.map((code) => h('label', { class: 'occ-chip' },
+    h('input', {
+      type: 'checkbox', value: code, checked: sel.includes(code),
+      onchange: (e) => {
+        if (!e.target.checked && sel.length === 1) { e.target.checked = true; toast(t('needOcc')); return; }
+        sel = OCC_CODES.filter((c) => (c === code ? e.target.checked : sel.includes(c)));
+        date.hidden = !sel.includes('bday');
+        emit();
+      },
+    }),
+    occIcon(code), h('span', null, occName(code))));
+  return h('div', { class: 'occ-picker', role: 'group', 'aria-label': t('occQuestion') }, h('div', { class: 'occ-chips' }, chips), date);
+}
+
 function rid(bytes) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return b64u.enc(a);
@@ -85,8 +243,9 @@ function guestId() {
   return g;
 }
 
-// My own lists: id -> { id, title, owner, lg, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt, key, publishedU }
+// My own lists: id -> { id, title, owner, lg, occ, bd, items:[{id,title,url,note}], createdAt, updatedAt, sharedAt, key, publishedU }
 // (lg: the language the list is written in — the app's language when it was made;
+// occ: its occasions, e.g. ['bday', 'xmas']; bd: the birthday, 'MM-DD' or '';
 // key: the list's own secret key, which signs the versions published for guests, see sync.js;
 // publishedU: the newest version the relays are known to have)
 const myLists = () => store.get('lists', {});
@@ -101,7 +260,7 @@ function deleteMine(id) {
   store.set('lists', all);
 }
 
-// Lists from others: id -> { list:{id,title,owner,items,u,lg,p}, marks:{ itemId: {s:'r'|'b', name, g, mine} }, openedAt }
+// Lists from others: id -> { list:{id,title,owner,items,u,lg,p,occ,bd}, marks:{ itemId: {s:'r'|'b', name, g, mine} }, openedAt }
 const received = () => store.get('received', {});
 function saveReceived(entry) {
   const all = received();
@@ -189,6 +348,8 @@ function toPayload(list, extra) {
   return {
     v: 1, id: list.id, t: list.title, o: list.owner, u: list.updatedAt,
     w: list.items.map((i) => [i.id, i.title, i.url || '', i.note || '']),
+    oc: occOf(list),
+    ...(list.bd ? { bd: list.bd } : {}),
     ...(list.lg ? { lg: list.lg } : {}),
     ...(list.p ? { p: list.p } : {}), // the list's public key: only versions signed with it count
     ...extra,
@@ -213,6 +374,8 @@ function fromPayload(p) {
     u: Number.isFinite(p.u) ? p.u : 0,
     lg: typeof p.lg === 'string' && /^[a-z]{2,3}$/.test(p.lg) ? p.lg : '', // language it is written in
     p: HEX64.test(p.p) ? p.p : '',
+    occ: Array.isArray(p.oc) && OCC_CODES.some((c) => p.oc.includes(c)) ? OCC_CODES.filter((c) => p.oc.includes(c)) : ['xmas'],
+    bd: BD_RE.test(p.bd) ? p.bd : '',
     items,
   };
 }
@@ -312,7 +475,7 @@ function linkBox(makeLink, { shareTitle, onShared } = {}) {
     onclick: async () => {
       await ready;
       try {
-        await navigator.share({ title: shareTitle, text: `${shareTitle} 🎄`, url: link });
+        await navigator.share({ title: shareTitle, text: `${shareTitle} ${OCC[look || 'xmas'].emoji}`, url: link });
         onShared && onShared();
       } catch { /* cancelled */ }
     },
@@ -323,7 +486,7 @@ function linkBox(makeLink, { shareTitle, onShared } = {}) {
   ];
 }
 
-const ornament = () => h('div', { class: 'ornament', 'aria-hidden': 'true' }, '✦ ❦ ✦');
+const ornament = () => h('div', { class: 'ornament', 'aria-hidden': 'true' }, OCC[look || 'xmas'].orn);
 
 function domain(u) {
   try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; }
@@ -367,6 +530,7 @@ function go(hash) {
 }
 
 async function route() {
+  partyKey = '';
   SYNC.stop();
   SYNC.unfollowList();
   const hash = location.hash;
@@ -396,7 +560,7 @@ async function importLink(kind, data) {
       return location.replace('#/edytuj/' + list.id);
     }
     saveMine({
-      id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '',
+      id: list.id, title: list.title, owner: list.owner, lg: list.lg || mine?.lg || '', occ: list.occ, bd: list.bd,
       items: list.items, createdAt: mine?.createdAt || Date.now(), updatedAt: list.u || Date.now(), sharedAt: mine?.sharedAt || 0,
       key: HEX64.test(payload.s) ? payload.s : mine?.key || '',
     });
@@ -429,6 +593,7 @@ async function importLink(kind, data) {
 
 function showProblem(title, body) {
   state.view = null;
+  setLook(seasonLook());
   mount(
     h('p', { class: 'eyebrow' }, t('oops')),
     h('h1', { class: 'title' }, title),
@@ -443,18 +608,22 @@ function showHome() {
   state.view = 'home';
   state.id = null;
   document.title = t('docTitle');
+  const season = seasonLook();
+  setLook(season);
   const mine = Object.values(myLists()).sort((a, b) => b.updatedAt - a.updatedAt);
   const others = Object.values(received()).sort((a, b) => b.openedAt - a.openedAt);
 
   const name = h('input', { class: 'text-input', name: 'owner', maxlength: '60', value: store.get('name', ''), placeholder: t('namePlaceholder'), autocomplete: 'given-name', dir: 'auto' });
   const title = h('input', { class: 'text-input', name: 'title', maxlength: '120', placeholder: t('defaultTitle'), dir: 'auto' });
+  let occ = [season], bd = '';
+  const picker = occPicker(occ, bd, (o, b) => { occ = o; bd = b; setLook(lookOf(occ, bd)); });
 
   function create(e) {
     e.preventDefault();
     const owner = name.value.trim();
     if (owner) store.set('name', owner);
     const now = Date.now();
-    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, lg: lang(), items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
+    const list = { id: rid(6), title: title.value.trim() || t('defaultTitle'), owner, lg: lang(), occ, bd, items: [], createdAt: now, updatedAt: now, sharedAt: 0 };
     saveMine(list);
     state.focusNew = true;
     go('#/edytuj/' + list.id);
@@ -469,26 +638,28 @@ function showHome() {
   }
 
   mount(
-    h('p', { class: 'eyebrow' }, t('christmas', new Date().getFullYear())),
+    festive(season, '', store.get('name', '')),
+    h('p', { class: 'eyebrow' }, seasonTitle(season)),
     h('h1', { class: 'home-title' }, 'Marzenia'),
     h('p', { class: 'home-sub' }, t('homeSub')),
     ornament(),
     h('form', { class: 'create-form', onsubmit: create },
       h('label', { class: 'field' }, h('span', null, t('yourName')), name),
       h('label', { class: 'field' }, h('span', null, t('listName')), title),
+      h('div', { class: 'field' }, h('span', null, t('occQuestion')), picker, h('small', { class: 'occ-hint' }, t('occMany'))),
       h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn btn-primary' }, t('create')))),
     mine.length ? [
       h('h2', { class: 'section-title' }, t('yourLists')),
       h('ul', { class: 'my-lists' }, mine.map((l) =>
         h('li', null,
-          h('a', { href: '#/edytuj/' + l.id, dir: 'auto' }, shownTitle(l, true)),
+          h('a', { href: '#/edytuj/' + l.id }, h('span', { class: 'occ-icons' }, occOf(l).map(occIcon)), h('span', { dir: 'auto' }, shownTitle(l, true))),
           h('span', { class: 'who' }, t('wishes', l.items.length)))))
     ] : null,
     others.length ? [
       h('h2', { class: 'section-title' }, t('othersLists')),
       h('ul', { class: 'my-lists' }, others.map((e) =>
         h('li', null,
-          h('a', { href: '#/lista/' + e.list.id, dir: 'auto' }, shownTitle(e.list, false)),
+          h('a', { href: '#/lista/' + e.list.id }, h('span', { class: 'occ-icons' }, occOf(e.list).map(occIcon)), h('span', { dir: 'auto' }, shownTitle(e.list, false))),
           e.list.owner ? h('span', { class: 'who', dir: 'auto' }, e.list.owner) : null)))
     ] : null,
     h('h2', { class: 'section-title' }, t('haveLink')),
@@ -529,6 +700,7 @@ function renderMine() {
   const L = getMine();
   if (!L) return showHome();
   document.title = `${L.title} — Marzenia`;
+  setLook(listLook(L));
   const active = document.activeElement;
   const keepNewFocus = (active && active.id === 'new-wish-input') || state.focusNew;
   const draft = $('#new-wish-input')?.value || '';
@@ -573,10 +745,21 @@ function ownerView(L) {
     onchange: (e) => updateMine((l) => { l.owner = e.target.value.trim(); }),
   });
 
+  const occasions = occPicker(occOf(L), L.bd || '', (occ, bd) => {
+    if (occ.join() === occOf(L).join() && bd === (L.bd || '')) return;
+    const f = document.activeElement;
+    const again = f?.matches('.occ-chip input') ? `.occ-chip input[value="${f.value}"]`
+      : f?.matches('.occ-select') ? `.occ-select[name="${f.name}"]` : null;
+    updateMine((l) => { l.occ = occ; l.bd = bd; });
+    if (again) $(again)?.focus();
+  });
+
   return [
-    h('p', { class: 'eyebrow' }, t('wishList')),
+    festive(listLook(L), L.bd, L.owner),
+    h('p', { class: 'eyebrow' }, occLine(L)),
     title,
     h('p', { class: 'byline' }, t('from') + ' ', owner),
+    h('div', { class: 'occ-edit' }, occasions),
     ornament(),
     L.items.length ? translateRow(L, true) : h('p', { class: 'hint' }, t('emptyHint')),
     h('ol', { class: 'wishes' }, L.items.map((it, i) => state.editing === it.id ? editorItem(it) : ownerItem(it, i, L.items.length))),
@@ -739,6 +922,7 @@ function renderReceived() {
   const entry = getReceived();
   if (!entry) return showHome();
   document.title = `${entry.list.title} — Marzenia`;
+  setLook(listLook(entry.list));
   mount(guestView(entry.list, entry));
   translatePage(trTarget(entry.list, false));
 }
@@ -754,7 +938,8 @@ function guestView(L, entry) {
     preview ? h('div', { class: 'banner' },
       t('previewBanner') + ' ',
       h('button', { type: 'button', class: 'btn-link', onclick: () => { state.preview = false; renderMine(); } }, t('backToEdit'))) : null,
-    h('p', { class: 'eyebrow' }, t('wishList')),
+    festive(listLook(L), L.bd, L.owner),
+    h('p', { class: 'eyebrow' }, occLine(L)),
     translatable(h('h1', { class: 'title', dir: 'auto' }, L.title)),
     L.owner ? h('p', { class: 'byline' }, t('from') + ' ', h('bdi', null, L.owner)) : null,
     ornament(),
@@ -990,7 +1175,7 @@ function fromOtherDevice(id, data, superseded) {
   // The relays have that version, unless a later note from here has replaced it there.
   if (!superseded) L.publishedU = Math.max(L.publishedU || 0, v.u);
   const newer = v.u > L.updatedAt;
-  if (newer) Object.assign(L, { title: v.title, owner: v.owner, items: v.items, lg: v.lg || L.lg, updatedAt: v.u });
+  if (newer) Object.assign(L, { title: v.title, owner: v.owner, items: v.items, lg: v.lg || L.lg, occ: v.occ, bd: v.bd, updatedAt: v.u });
   saveMine(L);
   publishMine(id);
   if (!newer || state.view !== 'mine' || state.id !== id) return showListSync();
@@ -1240,10 +1425,6 @@ function rerender() {
 
 $('#lang-btn').addEventListener('click', chooseLanguage);
 applyLang();
-
-// ---------- tree ----------
-
-$('#tree').innerHTML = window.MarzeniaTree.treeSVG();
 
 // ---------- installable app (PWA) ----------
 
