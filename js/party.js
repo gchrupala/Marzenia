@@ -2,7 +2,7 @@
 'use strict';
 
 // On the day itself, something falls over the whole page for a few seconds:
-// confetti on a birthday, snow at Christmas and on St Nicholas Day, blossom petals at Noruz.
+// confetti on a birthday, snow at Christmas and on St Nicholas Day, blossom petals at Nowruz.
 // A canvas on top of everything that lets every click through.
 
 const KINDS = {

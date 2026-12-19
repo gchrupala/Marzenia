@@ -148,7 +148,7 @@ function mikolaj() {
   ${stars}`);
 }
 
-// ---------- Noruz: sabzeh, almond blossom, apple, goldfish ----------
+// ---------- Nowruz: sabzeh, almond blossom, apple, goldfish ----------
 
 function blossom(x, y, s, color, rot) {
   let petals = '';

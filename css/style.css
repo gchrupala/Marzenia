@@ -79,7 +79,7 @@ html[data-occ="mikolaj"] {                /* St Nicholas: winter night, snow, re
               radial-gradient(circle at 20px 26px, rgba(213, 227, 239, .11) 1px, transparent 1.6px);
   --desk-size: 46px 46px, 34px 34px;
 }
-html[data-occ="nowruz"] {                 /* Noruz: turquoise, gold, blossom pink */
+html[data-occ="nowruz"] {                 /* Nowruz: turquoise, gold, blossom pink */
   --deep-950: #03282a;
   --deep-900: #063a3c;
   --deep-800: #0a4a4c;

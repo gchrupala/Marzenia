@@ -176,11 +176,11 @@ function dayMonth(bd) {
 function occLine(L) {
   return occOf(L).map((c) => (c === 'bday' && L.bd ? occName(c) + t('listSep') + dayMonth(L.bd) : occName(c))).join(' · ');
 }
-// On the home page: "Christmas 2026"; "Noruz 1406" in Persian.
+// On the home page: "Christmas 2026"; "Nowruz 1406" in Persian.
 function seasonTitle(code) {
   if (code === 'bday') return t('wishLists');
   let y = nextDay(code).day.getFullYear();
-  if (code === 'nowruz' && lang() === 'fa') y -= 621; // the Persian year Noruz begins
+  if (code === 'nowruz' && lang() === 'fa') y -= 621; // the Persian year Nowruz begins
   return t('season', occName(code), y);
 }
 
