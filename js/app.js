@@ -88,8 +88,21 @@ const OCC = {
 const OCC_CODES = Object.keys(OCC);
 const BD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/; // a birthday: MM-DD
 
-// Lists made before there were occasions are Christmas lists.
-const occOf = (L) => (L.occ && L.occ.length ? L.occ : ['xmas']);
+// Occasions named in a list's title, in any spelling people use ("Narouz Wishlist",
+// "Urodziny Ani", "Sinterklaas 2026").
+const OCC_WORDS = {
+  mikolaj: /miko[łl]aj|sinterklaas|nicholas|nikolaus|nicol[aá]s|نیکلاس/iu,
+  nowruz: /\bn[aoe][wuv]?r[aoeu]{1,3}z|نوروز/iu,
+  bday: /urodzin|birthday|verjaardag|jarig|cumplea|تولد/iu,
+};
+const occInTitle = (title) => OCC_CODES.filter((c) => OCC_WORDS[c] && OCC_WORDS[c].test(title || ''));
+// Lists made before there were occasions (and links from older versions) carry none:
+// take them from the title, otherwise Christmas, which those lists were for.
+function occFromTitle(title) {
+  const found = occInTitle(title);
+  return found.length ? found : ['xmas'];
+}
+const occOf = (L) => (L.occ && L.occ.length ? L.occ : occFromTitle(L.title));
 const occName = (code) => t('occ_' + code);
 
 // The next time an occasion comes: { day, days } — days away, 0 while it lasts.
@@ -374,7 +387,7 @@ function fromPayload(p) {
     u: Number.isFinite(p.u) ? p.u : 0,
     lg: typeof p.lg === 'string' && /^[a-z]{2,3}$/.test(p.lg) ? p.lg : '', // language it is written in
     p: HEX64.test(p.p) ? p.p : '',
-    occ: Array.isArray(p.oc) && OCC_CODES.some((c) => p.oc.includes(c)) ? OCC_CODES.filter((c) => p.oc.includes(c)) : ['xmas'],
+    occ: Array.isArray(p.oc) && OCC_CODES.some((c) => p.oc.includes(c)) ? OCC_CODES.filter((c) => p.oc.includes(c)) : occFromTitle(str(p.t, 120)),
     bd: BD_RE.test(p.bd) ? p.bd : '',
     items,
   };
@@ -614,9 +627,28 @@ function showHome() {
   const others = Object.values(received()).sort((a, b) => b.openedAt - a.openedAt);
 
   const name = h('input', { class: 'text-input', name: 'owner', maxlength: '60', value: store.get('name', ''), placeholder: t('namePlaceholder'), autocomplete: 'given-name', dir: 'auto' });
-  const title = h('input', { class: 'text-input', name: 'title', maxlength: '120', placeholder: t('defaultTitle'), dir: 'auto' });
-  let occ = [season], bd = '';
-  const picker = occPicker(occ, bd, (o, b) => { occ = o; bd = b; setLook(lookOf(occ, bd)); });
+  // The occasions follow the title ("Urodziny Ani" → birthday) until they are picked by hand.
+  let occ = [season], bd = '', picked = false;
+  const picker = h('div', null);
+  const showPicker = () => picker.replaceChildren(occPicker(occ, bd, (o, b) => {
+    picked = true;
+    occ = o;
+    bd = b;
+    setLook(lookOf(occ, bd));
+  }));
+  showPicker();
+  const title = h('input', {
+    class: 'text-input', name: 'title', maxlength: '120', placeholder: t('defaultTitle'), dir: 'auto',
+    oninput: (e) => {
+      if (picked) return;
+      const found = occInTitle(e.target.value);
+      const next = found.length ? found : [season];
+      if (next.join() === occ.join()) return;
+      occ = next;
+      showPicker();
+      setLook(lookOf(occ, bd));
+    },
+  });
 
   function create(e) {
     e.preventDefault();

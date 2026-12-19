@@ -17,7 +17,7 @@ Zapisujesz życzenia (link do konkretnej rzeczy albo sam opis, np. „czarne but
 
 ## Okazje
 
-Lista jest na jedną lub więcej okazji: Mikołajki (6 grudnia; po niderlandzku Sinterklaas), Boże Narodzenie (24 grudnia), Nouruz (20 marca) i urodziny (z datą albo bez). Okazje wybiera się przy tworzeniu listy i zmienia pod tytułem; jadą w linku razem z listą (`oc`, data urodzin `bd`). Listy sprzed okazji to listy bożonarodzeniowe.
+Lista jest na jedną lub więcej okazji: Mikołajki (6 grudnia; po niderlandzku Sinterklaas), Boże Narodzenie (24 grudnia), Nouruz (20 marca) i urodziny (z datą albo bez). Okazje wybiera się przy tworzeniu listy i zmienia pod tytułem; jadą w linku razem z listą (`oc`, data urodzin `bd`). Dopóki nie wybierze się ich ręcznie, podążają za tytułem („Urodziny Ani”, „Narouz Wishlist”). Listy sprzed okazji i linki ze starszych wersji dostają okazję z tytułu, a jeśli tytuł żadnej nie wymienia — Boże Narodzenie.
 
 **Wygląd zależy od okazji.** Każda ma swoje kolory i swój obrazek w tle kartki: choinka z lampkami; but z prezentami w padającym śniegu; sabzeh, kwitnący migdałowiec, jabłko i złota rybka; tort ze świeczkami, balony i konfetti. Lista na kilka okazji wygląda jak najbliższa z nich (urodziny bez daty — na końcu). Strona główna ubiera się na święto, które się zbliża (kilka tygodni przed), a poza tym na urodziny.
 
